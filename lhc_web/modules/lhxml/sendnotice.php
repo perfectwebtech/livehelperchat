@@ -11,7 +11,11 @@ try {
 	exit;
 }
 
-if ( isset($_POST['msg']) && trim($_POST['msg']) != '') {
+if (!\LiveHelperChat\Helpers\Chat\OnlineUser::hasAccessToOnlineVisitor($visitor, array('current_user' => $currentUser, 'write' => true))) {
+	exit;
+}
+
+if (isset($_POST['msg']) && trim($_POST['msg']) != '') {
 
 	$validationFields = array();
 	$validationFields['msg'] =  new ezcInputFormDefinitionElement( ezcInputFormDefinitionElement::OPTIONAL, 'unsafe_raw' );
