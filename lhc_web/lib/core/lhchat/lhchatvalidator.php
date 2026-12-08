@@ -207,6 +207,39 @@ class erLhcoreClassChatValidator {
     }
 
     /**
+     * Whether the start chat settings for the department let the visitor choose a name.
+     *
+     * @param int $depId department id, 0 for the default settings
+     * @param string|null $mode 'popup', 'widget' or null for either
+     */
+    public static function isVisitorNickAllowed($depId = 0, $mode = null)
+    {
+        $startDataFields = null;
+
+        if (is_numeric($depId) && (int)$depId > 0) {
+            $startDataDepartment = erLhcoreClassModelChatStartSettings::findOne(array('customfilter' => array("((`dep_ids` != '' AND JSON_CONTAINS(`dep_ids`,'" . (int)$depId . "','$')) OR department_id = " . (int)$depId . ")")));
+            if ($startDataDepartment instanceof erLhcoreClassModelChatStartSettings) {
+                $startDataFields = $startDataDepartment->data_array;
+            }
+        }
+
+        if ($startDataFields === null) {
+            $startData = erLhcoreClassModelChatConfig::fetch('start_chat_data');
+            $startDataFields = (array)$startData->data;
+        }
+
+        if ($mode === 'popup') {
+            return !empty($startDataFields['name_visible_in_popup']);
+        }
+
+        if ($mode === 'widget') {
+            return !empty($startDataFields['name_visible_in_page_widget']);
+        }
+
+        return !empty($startDataFields['name_visible_in_popup']) || !empty($startDataFields['name_visible_in_page_widget']);
+    }
+
+    /**
      * Custom form fields validation
      */
     public static function validateStartChat(& $inputForm, & $start_data_fields, & $chat, $additionalParams = array())
@@ -1363,11 +1396,30 @@ class erLhcoreClassChatValidator {
                 if (isset($form->jsvar[$jsVar->id]) && !empty($form->jsvar[$jsVar->id])) {
                     if (strpos($jsVar->var_identifier,'lhc.') !== false) {
                         $lhcVar = str_replace('lhc.','',$jsVar->var_identifier);
+                        $val = $form->jsvar[$jsVar->id];
+                        $encryptFailed = false;
+
+                        // An encrypted variable must decrypt; never store the raw submitted value
+                        if ($jsVar->type == 3) {
+                            try {
+                                $val = self::decryptAdditionalField($val, $chat);
+                            } catch (Exception $e) {
+                                $encryptFailed = true;
+                            }
+                        }
+
+                        if (is_string($val)) {
+                            $val = self::stripHtmlBBCode($val);
+                        }
+
                         if (
-                            ($jsVar->type != 4 && $chat->{$lhcVar} != $form->jsvar[$jsVar->id] && $form->jsvar[$jsVar->id] != '') ||
-                            ($jsVar->type == 4 && mb_strtolower($chat->{$lhcVar}) != mb_strtolower($form->jsvar[$jsVar->id]) && $form->jsvar[$jsVar->id] != '')
+                            $encryptFailed === false &&
+                            (
+                                ($jsVar->type != 4 && $chat->{$lhcVar} != $val && $val != '') ||
+                                ($jsVar->type == 4 && mb_strtolower($chat->{$lhcVar}) != mb_strtolower($val) && $val != '')
+                            )
                         ) {
-                            $chat->{$lhcVar} = $form->jsvar[$jsVar->id];
+                            $chat->{$lhcVar} = $val;
                             $updateColumns[] = $lhcVar;
                         }
                     } else {
@@ -1751,8 +1803,24 @@ class erLhcoreClassChatValidator {
 
                     if (strpos($jsVar->var_identifier,'lhc.') !== false) {
                         $lhcVar = str_replace('lhc.','', $jsVar->var_identifier);
-                        if ($chat->{$lhcVar} != $form->jsvar[$jsVar->id] && $form->jsvar[$jsVar->id] != '') {
-                            $chat->{$lhcVar} = $form->jsvar[$jsVar->id];
+                        $val = $form->jsvar[$jsVar->id];
+                        $encryptFailed = false;
+
+                        // An encrypted variable must decrypt; never store the raw submitted value
+                        if ($jsVar->type == 3) {
+                            try {
+                                $val = self::decryptAdditionalField($val, $chat);
+                            } catch (Exception $e) {
+                                $encryptFailed = true;
+                            }
+                        }
+
+                        if (is_string($val)) {
+                            $val = self::stripHtmlBBCode($val);
+                        }
+
+                        if ($encryptFailed === false && $chat->{$lhcVar} != $val && $val != '') {
+                            $chat->{$lhcVar} = $val;
                         }
                     } else {
                         $val = $form->jsvar[$jsVar->id];
