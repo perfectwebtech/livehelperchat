@@ -821,48 +821,51 @@ class erLhcoreClassBBCode
    		    $mainData = explode(' ',$matches[1]);
    		    $parts = explode('_',$mainData[0]);
    			$fileID = $parts[0];
-   			$hash = $parts[1];
+   			$hash = isset($parts[1]) ? $parts[1] : '';
    			$displayType = isset($parts[2]) ? $parts[2] : null;
    			try {
    				$file = erLhcoreClassModelChatFile::fetch($fileID);
 
    				if (is_object($file)) {
                     // Check that user has permission to see the chat. Let say if user purposely types file bbcode
-                    if ($hash == $file->security_hash) {
+                    if (is_string($hash) && $hash !== '' && is_string($file->security_hash) && $file->security_hash !== '' && hash_equals($file->security_hash, $hash)) {
+                        $safeHash = htmlspecialchars($file->security_hash, ENT_QUOTES, 'UTF-8');
+                        $safeExtension = htmlspecialchars($file->extension, ENT_QUOTES, 'UTF-8');
+                        $safeType = htmlspecialchars($file->type, ENT_QUOTES, 'UTF-8');
                         $fileExtension = strtolower($file->extension);
                         if (in_array($fileExtension,['jfif','jpg','jpeg','png','gif','webp'])){
                             // Make link if required
                             $prepend = '';
                             $append = '';
                             if (isset($mainData[1])) {
-                                $subpartParts = explode('=',$mainData[1]);
+                                $subpartParts = explode('=', $mainData[1], 2);
                                 if ($subpartParts[0] == 'link') {
                                     if (!isset($subpartParts[1])) {
-                                        $prepend = '<a class="link" rel="noreferrer" target="_blank" href="'. self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$hash}/(inline)/true\">";
+                                        $prepend = '<a class="link" rel="noreferrer" target="_blank" href="'. self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$safeHash}/(inline)/true\">";
                                         $append = '</a>';
                                     } else {
-                                        $url = self::esc_url($subpartParts[1]);
+                                        $url = self::esc_url(htmlspecialchars_decode($subpartParts[1], ENT_QUOTES));
                                         if ($url != ''){
-                                            $prepend = '<a class="link" rel="noreferrer" target="_blank" href="' . self::esc_url($subpartParts[1]) . '">';
+                                            $prepend = '<a class="link" rel="noreferrer" target="_blank" href="' . $url . '">';
                                             $append = '</a>';
                                         }
                                     }
                                 }
                             } else {
                                 $prepend = '<div class="position-relative">';
-                                $append = '<a class="hidden-download" target="_blank" rel="noreferrer" href="'. self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$hash}".'/(inline)/true"></a></div>';
+                                $append = '<a class="hidden-download" target="_blank" rel="noreferrer" href="'. self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$safeHash}".'/(inline)/true"></a></div>';
                             }
-                            return $prepend . '<img onclick="lhinst.zoomImage(this)" id="img-file-' . $file->id . '" title="'.htmlspecialchars($file->upload_name).'" class="action-image img-fluid" src="' . self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$hash}" . '" alt="'.htmlspecialchars($file->upload_name).'" />' . $append;
+                            return $prepend . '<img onclick="lhinst.zoomImage(this)" id="img-file-' . $file->id . '" title="'.htmlspecialchars($file->upload_name).'" class="action-image img-fluid" src="' . self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$safeHash}" . '" alt="'.htmlspecialchars($file->upload_name).'" />' . $append;
                         }
 
                         $audio = '';
                         if (in_array($fileExtension,['mp3','wav','ogg','oga'])) {
-                            return '<a rel="noreferrer" class="hidden-download audio-download" href="'. self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$hash}".'"></a><audio preload="none" style="width: 230px" controls><source src="' . self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$hash}" . '" type="' . $file->type . '"></audio>';
+                            return '<a rel="noreferrer" class="hidden-download audio-download" href="'. self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$safeHash}".'"></a><audio preload="none" style="width: 230px" controls><source src="' . self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$safeHash}" . '" type="' . $safeType . '"></audio>';
                         } elseif (in_array($fileExtension,['mp4','avi','mov','ogg','3gpp'])) {
-                            $audio = '<br><div class="embed-responsive embed-responsive-16by9"><video class="embed-responsive-item" controls><source src="' . self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$hash}" . '"></video></div>';
+                            $audio = '<br><div class="embed-responsive embed-responsive-16by9"><video class="embed-responsive-item" controls><source src="' . self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$safeHash}" . '"></video></div>';
                         }
 
-                        return "<a href=\"" . self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$hash}\" target=\"_blank\" rel=\"noreferrer\" class=\"link\" >" . erTranslationClassLhTranslation::getInstance()->getTranslation('file/file', 'Download file') . ' - ' . htmlspecialchars($file->upload_name) . ' [' . $file->extension . ']' . "</a>" . $audio;
+                        return "<a href=\"" . self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$safeHash}\" target=\"_blank\" rel=\"noreferrer\" class=\"link\" >" . erTranslationClassLhTranslation::getInstance()->getTranslation('file/file', 'Download file') . ' - ' . htmlspecialchars($file->upload_name) . ' [' . $safeExtension . ']' . "</a>" . $audio;
                     }
                 }
 
@@ -879,7 +882,11 @@ class erLhcoreClassBBCode
    {
        if (isset($matches[1])){
                   
-           list($surveyId, $surveyItemId) = explode('_',str_replace(array('"','&quot;'),'', $matches[1]));
+           $parts = explode('_', str_replace(array('"','&quot;'), '', $matches[1]));
+           if (count($parts) !== 2) {
+               return '';
+           }
+           list($surveyId, $surveyItemId) = $parts;
            
            try {
                              
@@ -887,9 +894,12 @@ class erLhcoreClassBBCode
 
                    $surveyItem = erLhAbstractModelSurveyItem::fetch($surveyItemId);
 
-                   if ($surveyId == $surveyItem->survey_id) 
+                   if (is_object($surveyItem) && (int)$surveyId === (int)$surveyItem->survey_id) 
                    {
                        $survey = erLhAbstractModelSurvey::fetch($surveyId);
+                       if (!is_object($survey)) {
+                           return '';
+                       }
                        return "<a href=\"" . self::getHost()  . erLhcoreClassDesign::baseurl('survey/collected')."/{$survey->id}?show={$surveyItem->id}\" target=\"_blank\" rel=\"noreferrer\" class=\"link\" >" . erTranslationClassLhTranslation::getInstance()->getTranslation('file/file','Collected survey data') . ' - ' . htmlspecialchars($survey->name) . "</a>";
                    }
                }
@@ -906,13 +916,18 @@ class erLhcoreClassBBCode
    public static function _make_url_mail_file($matches){
 
    		if (isset($matches[1])){
-   			list($fileID,$hash) = explode('_',$matches[1]);
+   			$parts = explode('_', $matches[1]);
+            if (count($parts) < 2) {
+                return '';
+            }
+            $fileID = $parts[0];
+            $hash = $parts[1];
    			try {
    				$file = erLhcoreClassModelChatFile::fetch($fileID);
 
    				// Check that user has permission to see the chat. Let say if user purposely types file bbcode
-   				if ($hash == $file->security_hash) {
-   					return self::getHost() . erLhcoreClassDesign::baseurldirect('file/downloadfile')."/{$file->id}/{$hash}";
+   				if (is_object($file) && is_string($hash) && $hash !== '' && is_string($file->security_hash) && $file->security_hash !== '' && hash_equals($file->security_hash, $hash)) {
+   					return self::getHost() . erLhcoreClassDesign::baseurldirect('file/downloadfile')."/{$file->id}/{$file->security_hash}";
    				}
    			} catch (Exception $e) {
 
