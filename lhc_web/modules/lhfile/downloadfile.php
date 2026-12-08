@@ -6,7 +6,7 @@ try {
 	$file = erLhcoreClassModelChatFile::fetch((int)$Params['user_parameters']['file_id']);
 	$hash = $Params['user_parameters']['hash'];
 
-	if ( $hash == $file->security_hash ) {
+	if ($file instanceof erLhcoreClassModelChatFile && is_string($hash) && $hash !== '' && is_string($file->security_hash) && $file->security_hash !== '' && hash_equals($file->security_hash, $hash)) {
 
         if (!(isset($_GET['modal']) && $_GET['modal'] === 'true')) {
             header('Content-type: '.$file->type);

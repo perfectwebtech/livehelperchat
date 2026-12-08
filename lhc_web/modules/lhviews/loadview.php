@@ -25,7 +25,17 @@ if ($search->scope == 'chat') {
     $tpl->set('search',$search);
 
     $filterSearch = $search->params_array['filter'];
-    
+
+    // A saved view never lists chats outside the operator's departments
+    $limitation = erLhcoreClassChat::getDepartmentLimitation('lh_chat');
+    if ($limitation !== false) {
+        if ($limitation !== true) {
+            $filterSearch['customfilter'][] = $limitation;
+        }
+    } else {
+        $filterSearch['customfilter'][] = '1 = -1';
+    }
+
     if ($search->days > 0) {
         $filterSearch['filtergte']['time'] = time() - $search->days * 24 * 3600;
     }
