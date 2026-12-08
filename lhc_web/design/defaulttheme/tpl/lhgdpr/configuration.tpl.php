@@ -8,7 +8,7 @@
     <?php include(erLhcoreClassDesign::designtpl('lhkernel/alert_success.tpl.php'));?>
 <?php endif; ?>
 
-<p class="text-muted small"><?php echo erTranslationClassLhTranslation::getInstance()->getTranslation('gdpr/configuration','Applied every hour by the cron/data_retention job (the Docker scheduler container runs it automatically) to live and archived chats. Only closed chats are affected. Anonymising blanks visitor messages and form data; removes name, e-mail, phone, IP, user agent, referrers, chat variables, additional data, operator remarks and geo position; deletes uploaded files and visitor tracking. Country and time zone are kept for statistics. Every run is recorded in the audit log.');?></p>
+<p class="text-muted small"><?php echo erTranslationClassLhTranslation::getInstance()->getTranslation('gdpr/configuration','Applied every hour by the cron/data_retention job (the Docker scheduler container runs it automatically) to live and archived chats. Only closed chats are affected. Anonymising blanks visitor and bot messages, form data, messaging-channel payloads and free-text survey answers; removes name, e-mail, phone, IP, user agent, referrers, chat variables, additional data, operator remarks and geo position; deletes uploaded files and visitor tracking. Country and time zone are kept for statistics. Every run is recorded in the audit log.');?></p>
 
 <form ng-non-bindable action="" method="post" autocomplete="off">
     <div class="row">
@@ -29,6 +29,11 @@
             <div class="form-group">
                 <label><?php echo erTranslationClassLhTranslation::getInstance()->getTranslation('gdpr/configuration','Chats per table per run');?></label>
                 <input type="number" min="1" max="5000" class="form-control form-control-sm" name="batch_size" value="<?php echo (int)$settings['batch_size']?>" />
+            </div>
+            <div class="form-group">
+                <label><?php echo erTranslationClassLhTranslation::getInstance()->getTranslation('gdpr/configuration','Country calling code for national phone numbers (data subject search)');?></label>
+                <input type="number" min="0" max="999" class="form-control form-control-sm" name="phone_country_code" value="<?php echo (int)$settings['phone_country_code']?>" />
+                <small class="text-muted"><?php echo erTranslationClassLhTranslation::getInstance()->getTranslation('gdpr/configuration','For example 44: then 07700 900123 and +44 7700 900123 are the same number. 0 matches only identical numbers.');?></small>
             </div>
         </div>
     </div>

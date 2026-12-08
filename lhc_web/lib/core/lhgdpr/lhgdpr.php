@@ -30,6 +30,7 @@ class erLhcoreClassGdpr
         'delete_after_days' => 0,          // 0 = off
         'anonymize_operator_messages' => 0,
         'batch_size' => 500,
+        'phone_country_code' => 0,         // e.g. 44: lets 07700 900123 match +44 7700 900123; 0 = exact numbers only
     );
 
     /** @var array|null injected by tests */
@@ -53,6 +54,7 @@ class erLhcoreClassGdpr
         }
         $settings['batch_size'] = max(1, min(5000, $settings['batch_size']));
         $settings['anonymize_operator_messages'] = $settings['anonymize_operator_messages'] ? 1 : 0;
+        $settings['phone_country_code'] = $settings['phone_country_code'] <= 999 ? $settings['phone_country_code'] : 0;
         return $settings;
     }
 
@@ -109,11 +111,16 @@ class erLhcoreClassGdpr
         return $pairs;
     }
 
+    private static $tableExistsCache = array();
+
     private static function tableExists($table)
     {
-        $stmt = ezcDbInstance::get()->prepare('SHOW TABLES LIKE ' . ezcDbInstance::get()->quote($table));
-        $stmt->execute();
-        return (bool)$stmt->fetchColumn();
+        if (!isset(self::$tableExistsCache[$table])) {
+            $stmt = ezcDbInstance::get()->prepare('SHOW TABLES LIKE ' . ezcDbInstance::get()->quote($table));
+            $stmt->execute();
+            self::$tableExistsCache[$table] = (bool)$stmt->fetchColumn();
+        }
+        return self::$tableExistsCache[$table];
     }
 
     private static function inList(array $ids)
@@ -136,7 +143,8 @@ class erLhcoreClassGdpr
         $in = self::inList($chatIds);
 
         // Visitor messages (user_id 0) carry what the visitor typed and form data in meta_msg.
-        $authorCondition = $includeOperatorMessages ? '`user_id` >= 0' : '`user_id` = 0';
+        // Bot messages (user_id -2, including AI replies and form confirmations) often echo it back.
+        $authorCondition = $includeOperatorMessages ? '(`user_id` >= 0 OR `user_id` = -2)' : '`user_id` IN (0, -2)';
         $db->query("UPDATE `{$pair['msg']}` SET `msg` = " . $db->quote(self::PLACEHOLDER) . ", `meta_msg` = '' WHERE `chat_id` IN ($in) AND $authorCondition");
 
         $db->query("UPDATE `{$pair['chat']}` SET
@@ -146,9 +154,41 @@ class erLhcoreClassGdpr
             `anonymized` = " . self::ANONYMIZED_FULL . "
             WHERE `id` IN ($in)");
 
+        // Messaging channels (WhatsApp, Telegram, ...) keep the sender id and the raw payload.
+        self::runIfTableExists('lh_chat_incoming', "UPDATE `lh_chat_incoming` SET `payload` = '', `chat_external_id` = '' WHERE `chat_id` IN ($in)");
+        // Free-text survey answers.
+        self::runIfTableExists('lh_abstract_survey_item', "UPDATE `lh_abstract_survey_item` SET `question_plain_1` = '', `question_plain_2` = '', `question_plain_3` = '', `question_plain_4` = '', `question_plain_5` = '' WHERE `chat_id` IN ($in)");
+
         self::removeVisitorTraces($chatIds);
 
         return count($chatIds);
+    }
+
+    /**
+     * Rows in other tables that belong to archived chats; live chats get the
+     * same cleanup from erLhcoreClassModelChat::beforeRemove().
+     * @param int[] $chatIds
+     */
+    private static function deleteChatDependents(array $chatIds)
+    {
+        $in = self::inList($chatIds);
+        foreach (array(
+            'lh_chat_action', 'lh_transfer', 'lh_cobrowse', 'lh_speech_chat_language', 'lh_abstract_survey_item',
+            'lh_chat_paid', 'lh_abstract_subject_chat', 'lh_chat_voice_video', 'lh_chat_incoming', 'lh_canned_msg_use',
+            'lh_abstract_auto_responder_chat', 'lh_generic_bot_repeat_restrict', 'lh_generic_bot_chat_event', 'lh_generic_bot_pending_event',
+        ) as $table) {
+            self::runIfTableExists($table, "DELETE FROM `$table` WHERE `chat_id` IN ($in)");
+        }
+        foreach ($chatIds as $chatId) {
+            erLhcoreClassModelGroupChat::deleteByChatId((int)$chatId);
+        }
+    }
+
+    private static function runIfTableExists($table, $sql)
+    {
+        if (self::tableExists($table)) {
+            ezcDbInstance::get()->query($sql);
+        }
     }
 
     /**
@@ -176,6 +216,7 @@ class erLhcoreClassGdpr
         $db = ezcDbInstance::get();
         $in = self::inList($chatIds);
         $db->query("DELETE FROM `{$pair['msg']}` WHERE `chat_id` IN ($in)");
+        self::deleteChatDependents($chatIds);
         $stmt = $db->prepare("DELETE FROM `{$pair['chat']}` WHERE `id` IN ($in)");
         $stmt->execute();
         self::removeVisitorTraces($chatIds);
@@ -274,19 +315,40 @@ class erLhcoreClassGdpr
     }
 
     /**
-     * Phone numbers are stored as typed; compare them on digits only.
+     * International digits of a phone number as typed: "+44 7700 900123" and
+     * "0044 7700 900123" give 447700900123. A national number with one trunk
+     * zero ("07700 900123") is converted only when the country code is known;
+     * otherwise it stays as typed.
      */
-    public static function phoneMatches($stored, $wanted)
+    public static function normalizePhone($number, $countryCode = 0)
     {
-        $a = preg_replace('/[^0-9]/', '', (string)$stored);
-        $b = preg_replace('/[^0-9]/', '', (string)$wanted);
-        if ($a === '' || $b === '') {
-            return false;
+        $number = trim((string)$number);
+        $digits = preg_replace('/[^0-9]/', '', $number);
+        if ($digits === '') {
+            return '';
         }
-        // Allow a missing country prefix on either side (e.g. +44 7700 vs 07700).
-        $a = ltrim($a, '0');
-        $b = ltrim($b, '0');
-        return $a === $b || (strlen($a) >= 7 && strlen($b) >= 7 && (substr($a, -strlen($b)) === $b || substr($b, -strlen($a)) === $a));
+        if (strpos($number, '+') === 0) {
+            return $digits;
+        }
+        if (strpos($digits, '00') === 0) {
+            return substr($digits, 2);
+        }
+        if ($digits[0] === '0' && (int)$countryCode > 0) {
+            return (int)$countryCode . substr($digits, 1);
+        }
+        return $digits;
+    }
+
+    /**
+     * Phone numbers are stored as typed; they match only when they are the
+     * same number. Suffix matching is deliberately not used: an erase must
+     * never take chats of someone whose number merely ends the same way.
+     */
+    public static function phoneMatches($stored, $wanted, $countryCode = 0)
+    {
+        $a = self::normalizePhone($stored, $countryCode);
+        $b = self::normalizePhone($wanted, $countryCode);
+        return $a !== '' && strlen($a) >= 5 && $a === $b;
     }
 
     /**
@@ -299,6 +361,7 @@ class erLhcoreClassGdpr
 
         $db = ezcDbInstance::get();
         $found = array();
+        $countryCode = self::getSettings()['phone_country_code'];
         $fields = '`id`, `time`, `status`, `nick`, `email`, `phone`, `ip`, `uagent`, `referrer`, `session_referrer`, `country_code`, `country_name`, `city`, `dep_id`, `user_id`, `chat_variables`, `additional_data`, `remarks`, `anonymized`';
 
         foreach (self::tablePairs() as $pair) {
@@ -316,7 +379,7 @@ class erLhcoreClassGdpr
             }
             $stmt->execute();
             foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-                if ($parsed['type'] === 'phone' && !self::phoneMatches($row['phone'], $parsed['value'])) {
+                if ($parsed['type'] === 'phone' && !self::phoneMatches($row['phone'], $parsed['value'], $countryCode)) {
                     continue;
                 }
                 $found[] = array('pair' => $pair, 'chat' => $row);

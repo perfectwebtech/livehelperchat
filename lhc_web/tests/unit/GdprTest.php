@@ -48,7 +48,11 @@ class GdprTest extends TestCase
     public function testPhoneMatching()
     {
         $this->assertTrue(erLhcoreClassGdpr::phoneMatches('+44 7700 900123', '+447700900123'));
-        $this->assertTrue(erLhcoreClassGdpr::phoneMatches('07700 900123', '+44 7700 900123'), 'national format matches international');
+        $this->assertTrue(erLhcoreClassGdpr::phoneMatches('07700 900123', '+44 7700 900123', 44), 'national format matches international when the country code is configured');
+        $this->assertFalse(erLhcoreClassGdpr::phoneMatches('07700 900123', '+44 7700 900123'), 'without a country code only identical numbers match');
+        $this->assertFalse(erLhcoreClassGdpr::phoneMatches('+33 7700 900123', '07700 900123', 44), 'another country with the same subscriber digits is a different person');
+        $this->assertFalse(erLhcoreClassGdpr::phoneMatches('+44 20 7946 0958', '7946 0958'), 'a local number never suffix-matches a longer one');
+        $this->assertTrue(erLhcoreClassGdpr::phoneMatches('0044 7700 900123', '+447700900123'), '00 international prefix');
         $this->assertTrue(erLhcoreClassGdpr::phoneMatches('(555) 010-9999', '5550109999'));
         $this->assertFalse(erLhcoreClassGdpr::phoneMatches('+44 7700 900124', '+447700900123'));
         $this->assertFalse(erLhcoreClassGdpr::phoneMatches('', '+447700900123'));

@@ -4,7 +4,7 @@
  *
  *   php cli/gdpr.php find   <email|phone>
  *   php cli/gdpr.php export <email|phone>          JSON on stdout
- *   php cli/gdpr.php erase  <email|phone> --yes    permanent
+ *   php cli/gdpr.php erase  <email|phone> --yes    permanent (run find first to review the matches)
  *   php cli/gdpr.php retention                     run the retention policy now
  *
  * Every export, erase and retention run is written to the audit log.
@@ -51,6 +51,9 @@ try {
             if (!in_array('--yes', $argv, true)) {
                 fwrite(STDERR, "erase is permanent; add --yes to confirm\n");
                 exit(2);
+            }
+            foreach (erLhcoreClassGdpr::findSubjectChats($identifier) as $item) {
+                echo "erasing\t", $item['chat']['id'], "\t", date('Y-m-d H:i', (int)$item['chat']['time']), "\t", $item['pair']['chat'], "\t", $item['chat']['nick'], "\t", $item['chat']['email'], "\t", $item['chat']['phone'], "\n";
             }
             echo erLhcoreClassGdpr::eraseSubject($identifier), " chat(s) erased\n";
             break;
