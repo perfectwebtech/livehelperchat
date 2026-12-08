@@ -146,13 +146,13 @@ if (isset($_POST['StoreFileConfiguration'])) {
         $data['sound_length'] = 30;
     }
 
-    if ($form->hasValidData('AllowedFileTypes') && $form->AllowedFileTypes != '') {
+    if ($form->hasValidData('AllowedFileTypes') && $form->AllowedFileTypes != '' && preg_match('/^[a-zA-Z0-9|]+$/', $form->AllowedFileTypes)) {
         $data['ft_op'] = $form->AllowedFileTypes;
     } else {
         $Errors[] = erTranslationClassLhTranslation::getInstance()->getTranslation('file/configurations', 'Please enter valid file type!');
     }
 
-    if ($form->hasValidData('AllowedFileTypesUser') && $form->AllowedFileTypesUser != '') {
+    if ($form->hasValidData('AllowedFileTypesUser') && $form->AllowedFileTypesUser != '' && preg_match('/^[a-zA-Z0-9|]+$/', $form->AllowedFileTypesUser)) {
         $data['ft_us'] = $form->AllowedFileTypesUser;
     } else {
         $Errors[] = erTranslationClassLhTranslation::getInstance()->getTranslation('file/configuration', 'Please enter valid file type!');

@@ -121,7 +121,10 @@ try {
             echo json_encode($file);
         } else {
             header('Content-type: '.$file->type);
-            header('Content-Disposition: attachment; filename="'.$file->id.'-'.$file->chat_id.'.'.$file->extension.'"');
+            $safeExtension = preg_replace('/[^a-zA-Z0-9]/', '', (string)$file->extension);
+            header('Content-Disposition: attachment; filename="'.$file->id.'-'.$file->chat_id.'.'.$safeExtension.'"');
+            header('X-Content-Type-Options: nosniff');
+            header('Referrer-Policy: no-referrer');
 
             $response = erLhcoreClassChatEventDispatcher::getInstance()->dispatch('file.download', array('chat_file' => $file));
 

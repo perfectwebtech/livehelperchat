@@ -1330,12 +1330,17 @@ class erLhcoreClassChatWebhookIncoming {
 
             // File extension
             $partsExtension = explode('.',strtok($url, '?'));
-            $file_extension = array_pop($partsExtension);
+            $file_extension = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', (string)array_pop($partsExtension)));
 
         } else {
             $mediaContent = $url['body'];
-            $file_extension = isset($url['ext']) ? (string)$url['ext'] : '';
+            $file_extension = isset($url['ext']) ? strtolower(preg_replace('/[^a-zA-Z0-9]/', '', (string)$url['ext'])) : '';
             $upload_name = isset($url['upload_name']) ? (string)$url['upload_name'] : '';
+        }
+
+        // Only extensions with a known MIME type are kept
+        if ($file_extension === '' || self::getExtensionByMime($file_extension, true) === null) {
+            $file_extension = 'bin';
         }
 
         if (!empty($mediaContent)) {
@@ -1445,14 +1450,14 @@ class erLhcoreClassChatWebhookIncoming {
         if ($getMime == false) {
             return array_search($mimeType,$mime_types);
         } else {
-            return $mime_types[$mimeType];
+            return isset($mime_types[$mimeType]) ? $mime_types[$mimeType] : null;
         }
     }
 
     public function parseFilesBase64($params, $chat) {
 
         $fileParts = explode('.',$params['file_name']);
-        $extension = array_pop($fileParts);
+        $extension = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', (string)array_pop($fileParts)));
 
         $returnArray = array();
         $returnArray['mime'] = self::getExtensionByMime($extension, true);

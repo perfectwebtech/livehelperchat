@@ -72,6 +72,7 @@ class erLhcoreClassFileUploadAdmin extends erLhcoreClassFileUpload
                 $partsFile = explode('.', $name);
                 $fileUpload->extension = strtolower(end($partsFile));
             }
+            $fileUpload->extension = substr(preg_replace('/[^a-zA-Z0-9]/', '', (string)$fileUpload->extension), 0, 10);
 
             if ($fileUpload->extension == 'svg') {
                 self::cleanSVG($fileUpload->file_path_server);
