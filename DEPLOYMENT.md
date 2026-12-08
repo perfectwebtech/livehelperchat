@@ -45,7 +45,7 @@ Log in at `https://chat.example.com/index.php/site_admin/` with the administrato
 
 Once HTTPS works for every visitor, set `LHC_HSTS_MAX_AGE=31536000` and run `docker compose --profile tls up -d`.
 
-Using your own load balancer or TLS proxy instead of Caddy: leave the `tls` profile off, point the proxy at the web port (`LHC_HTTP_BIND`/`LHC_HTTP_PORT`), forward `X-Forwarded-For` and `X-Forwarded-Proto`, and set `LHC_PROXY_MODE=1` only if the web port is reachable from the proxy alone.
+Using your own load balancer or TLS proxy instead of Caddy: leave the `tls` profile off, point the proxy at the web port (`LHC_HTTP_BIND`/`LHC_HTTP_PORT`), forward `X-Forwarded-For` and `X-Forwarded-Proto`, and set `LHC_PROXY_MODE=1` only if the web port is reachable from the proxy alone. If the proxy connects from a public address, list it in `LHC_TRUSTED_PROXIES` (only loopback and private addresses are trusted by default).
 
 ## 3. Go-live checklist
 

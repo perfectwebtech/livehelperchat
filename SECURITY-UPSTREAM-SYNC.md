@@ -4,12 +4,14 @@ This fork branched from LiveHelperChat at commit `c2897bac` (2023-02-07). On 202
 
 Of 2,977 upstream commits, 69 security fixes were reviewed. 21 applied cleanly as cherry-picks, keeping the upstream author. 35 were ported by hand. 13 do not apply because the vulnerable code or feature is not in this fork. Each fix is a separate commit whose message names the upstream sha.
 
+On 2026-12-08 the fixes of upstream releases 5.03 and 5.04, from `09745cb4` up to `d6cc41164` (2026-12-08, 49 commits), were reviewed the same way. Of 30 security-relevant commits, 8 applied as cherry-picks, 13 were ported by hand in 10 commits, and 9 do not apply or were deliberately left out. Those rows are marked "5.03/5.04" below.
+
 To find what is new upstream next time:
 
 ```
 git remote add upstream https://github.com/LiveHelperChat/livehelperchat.git
 git fetch upstream master
-git log --since=2026-11-24 --format='%h %cs %s' upstream/master | grep -iE 'secur|xss|csrf|ssrf|inject|escap|sanitiz|redirect|permission|harden|🔒|🛡'
+git log --since=2026-12-08 --format='%h %cs %s' upstream/master | grep -iE 'secur|xss|csrf|ssrf|inject|escap|sanitiz|redirect|permission|harden|🔒|🛡'
 ```
 
 ## Applied cleanly (cherry-picked)
@@ -35,6 +37,14 @@ git log --since=2026-11-24 --format='%h %cs %s' upstream/master | grep -iE 'secu
 | fcc05cec2 | REST API session tokens expire (30 days, `site.session_token_expire`) |
 | 7af080847 | autologin honours back-office IP restrictions |
 | d68cb4b55 | exception log only when `site.log_errors` is true |
+| c9d382359 (5.03/5.04) | online visitor info, notices and operator uploads to a visitor follow department permissions |
+| cfe82e49d (5.03/5.04) | `OnlineUser::hasAccessToOnlineVisitor()` with write/read-only department checks for visitor actions, notices and mass messages |
+| 5d640c362 (5.03/5.04) | `[html]` rendered only for operators with the permission; CSRF and existence checks on mobile sessions and operator-to-operator chats; mobile session tokens no longer shown |
+| e41abca18 (5.03/5.04) | nested `[html]` blocks parsed safely |
+| 3f82c6349 (5.03/5.04) | offline messages only when "leave a message" is enabled for the department |
+| 2b4f1f498 (5.03/5.04) | support group chat invite cancelling and operator search need membership or read access |
+| 08385d682 (5.03/5.04) | visitor nick JSON-encoded with HEX flags in invitation scripts |
+| 6aa0bfc72 (5.03/5.04) | co-browsing DOM data sanitised on the server and in the operator viewer |
 
 ## Ported by hand
 
@@ -63,10 +73,31 @@ git log --since=2026-11-24 --format='%h %cs %s' upstream/master | grep -iE 'secu
 | 83295e53f | REST API session tokens revoked on password change |
 | 946477445 | `.htaccess` blocks private folders and passes the Authorization header |
 | 04baca653 | unauthenticated `xml/userinfo` view removed |
+| 10429f45f (5.03/5.04) | forwarded client IP honoured only from trusted proxies (`site.trusted_proxies`, `site.proxy_header`, `LHC_TRUSTED_PROXIES`); `system/autodbupdate` removed |
+| 2d246ec73 (5.03/5.04) | read access checks for canned filter, chat files, archive view/list, survey, notifications and xml transfer accept |
+| ab910656b (5.03/5.04) | `stripHtmlBBCode()` removes nested `[html]` / `[html_snippet]` from all visitor input |
+| 37de3f0a0 (5.03/5.04) | `htmlbbcodeenabled` enforced on every operator message path (`hasHtmlBBCode()`), `!modal` URL validated, safer `[img]` and button BBCode |
+| d058f6abb (5.03/5.04) | `[file]` / `[mailfile]` hashes checked with `hash_equals`, extension and type escaped |
+| f394f3048 (5.03/5.04) | visitor nick only when the start chat settings show the name; encrypted `lhc.*` variables must decrypt |
+| 5cc78ea50, b5a3de983, d35968ad8 (5.03/5.04) | Content-Security-Policy and nosniff for back office views (`site.csp`), violation reports in the audit log |
+| 1f60fcc6c (5.03/5.04) | file extensions sanitised; downloads inline only for images, with nosniff |
+| 7b02ec909 (5.03/5.04) | CSRF tokens on typing, transfer, button click, operator JS, uploads, group chat, login-as and several admin forms (shipped JS bundles patched) |
+| 0ea855024, b48fa01b5 (5.03/5.04) | `File::hasAccessToFile()`; access checks on file edit/lists, chat history, quotes, saved views, support group chats and xml endpoints |
 
 ## Not applicable to this fork
 
 The vulnerable code is in modules or features this fork does not have: mail conversations, department aliases, the webhook dispatcher, the demo view, private forms, exclude permissions, the department edit endpoints, the image-zoom branch, and REST API audit logging. The commits are 0fb7c0615, 42f720cd9, 614eaabed, d0b4dd0b3, e198fe253, 51c52fd30, 6e5cee851, c2b76e756, 19022a61e, cb0778f73, 224b7d9d6, 420089e68, fada1464f, 992b7383a, a9e977699 and e43047f96. 83f5312bd (activity-tracking opt-out) and fc57cfd21 (CAPTCHA refactor) are features, not fixes.
+
+5.03/5.04:
+
+- 039ec8676 (reuse validated URL parts in curl): the fork's `executeRequest()` already pins the validated IP for the request and every redirect.
+- b2e71d8b0 (trust forwarded headers from any peer when `trusted_proxies` is empty): deliberately not applied. With an empty list only loopback and private peers are trusted, which covers the bundled Caddy proxy; a proxy with a public address must be listed.
+- 93b3e78e1, and the mail parts of 2d246ec73, 1f60fcc6c, 7b02ec909 and 0ea855024: mail conversations are not in this fork.
+- 6ae64ca04: only the 5.03 version bump; its hardening is in the commits above.
+- 1b850c377 (`restapi/ip` endpoint), 88000161c (removal of co-browsing, chatbox, FAQ, questionary and browse offer modules), 075192303, ff351a546 (Jitsi) and the compiled Svelte/voice call bundles: features or refactors. The fork keeps those modules; co-browsing got 6aa0bfc72.
+- 7b02ec909 for `chat/adminchat`, `chat/setsubstatus` and the Agora voice call endpoints: not ported, see that commit.
+
+Found while porting and not covered here: upstream 6c3231e70 and cd2004d63 (March 2026: MIME type checks on upload and download) were not part of the first sync. The fork now serves non-image files as attachments with nosniff (1f60fcc6c port), but uploads are still not checked against their content type.
 
 ## Changes admins and integrators will notice
 
@@ -75,4 +106,11 @@ The vulnerable code is in modules or features this fork does not have: mail conv
 - **REST API chat and file updates** accept only whitelisted fields. Changing a chat's department or owner needs `lhchat/modifychatcore`.
 - **Operators with read-only department access** can no longer close, transfer or otherwise change those chats.
 - **Incoming webhooks** no longer download media from localhost or private networks.
+- **Client IP behind a proxy** (5.03/5.04): with `proxy_mode` on, `X-Forwarded-For` is only read when the request comes from a trusted proxy. By default those are loopback and private addresses (the bundled Caddy, a proxy on the Docker network or the same host). A proxy with a public address (Cloudflare, a cloud load balancer) must be listed in `site.trusted_proxies` / `LHC_TRUSTED_PROXIES`, otherwise every visitor gets the proxy's IP. `CF-Connecting-IP` is no longer read automatically: set `site.proxy_header` / `LHC_PROXY_HEADER` to `HTTP_CF_CONNECTING_IP`. `system/autodbupdate` (which applied upstream's database structure from GitHub) and the `update_ip` setting are gone; use the back office database update page.
+- **Content-Security-Policy** (5.03/5.04): permission-protected back office pages send an enforcing policy. External scripts other than Google Maps, browser connections to other hosts (for example a NodeJS helper on another host or port) and forms posting elsewhere are blocked until added to `site.csp`. Set `LHC_CSP_REPORT_ONLY=1` or `site.csp.report_only` to only collect reports (audit log, category "csp"), or `site.csp.enabled` to false.
+- **Offline messages** (5.03/5.04): the new widget accepts offline messages only when "Enable leave a message functionality automatically if there are no online operators" is set in the start chat settings for the department. The `leaveamessage` embed option alone no longer enables the form.
+- **Visitor names** (5.03/5.04): names passed in `onattr`/`prefill` or the chat URL are ignored when the start chat settings hide the name field, and a remembered name is reused only with `remember_username`.
+- **[html] in operator content** (5.03/5.04): operators without "Allow operator to use [html] bbcode" can no longer save canned messages, invitations, mass messages, message edits or remarks containing `[html]` / `[html_snippet]`.
+- **Uploaded files** (5.03/5.04): only images open inline; other files always download. Allowed file type settings accept letters, digits and `|` only.
+- **Integrations calling back office URLs** (5.03/5.04): `chat/operatortyping`, `chat/accepttransfer`, `chat/abstractclick`, `chat/loadoperatorjs`, `file/uploadfileadmin`, `file/uploadfileadminonlineuser`, `groupchat/loadgroupchat` and `user/loginas` need the CSRF token (header `X-CSRFToken` or `(csfr)/` URL parameter). Custom scripts or extensions that call them must send it.
 - **Direct HTTP access** to `settings/`, `cache/`, `var/` (non-static files), `lib/`, `doc/` and similar folders returns 403.
