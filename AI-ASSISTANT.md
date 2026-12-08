@@ -47,6 +47,18 @@ LHC_AI_MODEL=Qwen/Qwen2.5-7B-Instruct
 LHC_AI_API_KEY=<the same key>        # or LHC_AI_API_KEY_FILE=/run/secrets/ai_key
 ```
 
+To keep the key out of `.env`, put it in a file and mount it into both PHP containers with a `docker-compose.override.yml` next to `docker-compose.yml`, then set `LHC_AI_API_KEY_FILE=/run/secrets/ai_key` in `.env`:
+
+```
+services:
+  web:
+    volumes: ["./secrets/ai_key:/run/secrets/ai_key:ro"]
+  scheduler:
+    volumes: ["./secrets/ai_key:/run/secrets/ai_key:ro"]
+```
+
+When the key comes from the environment, set `LHC_AI_BASE_URL` there as well. The settings page refuses to use a saved or environment key with a different server address, so the key cannot be sent somewhere else by editing the URL.
+
 Keep the model server on a private network or behind a firewall that only lets the chat server in, and always set an API key. Put it behind HTTPS if traffic crosses networks you do not control.
 
 ### Choosing a model

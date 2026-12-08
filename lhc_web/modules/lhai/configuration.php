@@ -42,11 +42,24 @@ if (isset($_POST['StoreAiSettings']) || isset($_POST['TestAiConnection'])) {
 
     // Keep the stored key when the field is submitted empty.
     $stored = (array)erLhcoreClassModelChatConfig::fetch('ai_assistant')->data;
-    if (trim((string)$data['api_key']) === '') {
+    $keyTyped = trim((string)$data['api_key']) !== '';
+    if (!$keyTyped) {
         $data['api_key'] = isset($stored['api_key']) ? $stored['api_key'] : '';
     }
 
     $errors = array();
+
+    // A saved (or LHC_AI_API_KEY) key is only sent to the server it was configured for.
+    // Pointing the URL somewhere else must not hand the key to that host on Test or Save.
+    $candidateCheck = erLhcoreClassAiAssistant::applyEnvironment(erLhcoreClassAiAssistant::normalizeSettings($data));
+    $originChanged = erLhcoreClassAiAssistant::urlOrigin($candidateCheck['base_url']) !== erLhcoreClassAiAssistant::urlOrigin($settings['base_url']);
+    if ($originChanged && $candidateCheck['api_key'] !== '') {
+        if (!empty($candidateCheck['env_api_key'])) {
+            $errors[] = $t->getTranslation('ai/configuration', 'The API key comes from LHC_AI_API_KEY and is only used with the current model server. Change LHC_AI_BASE_URL in the environment instead.');
+        } elseif (!$keyTyped) {
+            $errors[] = $t->getTranslation('ai/configuration', 'The model server address changed. Enter the API key again; the saved key is never sent to a new address.');
+        }
+    }
     if (trim($data['base_url']) !== '' && !erLhcoreClassAiAssistant::isAllowedUrl(trim($data['base_url']))) {
         $errors[] = $t->getTranslation('ai/configuration', 'Model server URL has to start with http:// or https://');
     }
@@ -70,7 +83,7 @@ if (isset($_POST['StoreAiSettings']) || isset($_POST['TestAiConnection'])) {
             ), $candidate);
             $tpl->set('test_result', array('ms' => $result['ms'], 'text' => mb_substr($result['text'], 0, 200)));
         } catch (Exception $e) {
-            $tpl->set('errors', array($t->getTranslation('ai/configuration', 'Connection test failed:') . ' ' . $e->getMessage()));
+            $tpl->set('errors', array(htmlspecialchars($t->getTranslation('ai/configuration', 'Connection test failed:') . ' ' . $e->getMessage())));
         }
         $settings = $candidate;
     } else {

@@ -95,6 +95,21 @@ class erLhcoreClassAiAssistant
         return $settings;
     }
 
+    /**
+     * scheme://host:port of a URL, '' when it cannot be parsed. Used to make
+     * sure a saved or environment API key is only ever sent to the server it was set for.
+     */
+    public static function urlOrigin($url)
+    {
+        $parts = parse_url(trim((string)$url));
+        if (!is_array($parts) || empty($parts['host'])) {
+            return '';
+        }
+        $scheme = isset($parts['scheme']) ? strtolower($parts['scheme']) : '';
+        $port = isset($parts['port']) ? (int)$parts['port'] : ($scheme === 'https' ? 443 : 80);
+        return $scheme . '://' . strtolower($parts['host']) . ':' . $port;
+    }
+
     private static function env($name)
     {
         $file = getenv($name . '_FILE');
@@ -207,6 +222,9 @@ class erLhcoreClassAiAssistant
             if ($userId == -1) {
                 continue; // system messages (transfers, status changes)
             }
+            if (self::isWhisper(isset($item['meta_msg']) ? $item['meta_msg'] : '')) {
+                continue; // operator-only notes must never reach the model (or, through it, the visitor)
+            }
             $text = trim(strip_tags(preg_replace('/\[\/?[a-z_]+(=[^\]]*)?\]/i', '', (string)$item['msg'])));
             if ($text === '') {
                 continue;
@@ -224,9 +242,40 @@ class erLhcoreClassAiAssistant
     {
         $items = array();
         foreach (array_reverse(erLhcoreClassModelmsg::getList(array('filter' => array('chat_id' => $chat->id), 'sort' => 'id DESC', 'limit' => (int)$limit))) as $msg) {
-            $items[] = array('user_id' => (int)$msg->user_id, 'msg' => (string)$msg->msg);
+            $items[] = array('user_id' => (int)$msg->user_id, 'msg' => (string)$msg->msg, 'meta_msg' => (string)$msg->meta_msg);
         }
         return $items;
+    }
+
+    public static function isWhisper($metaMsg)
+    {
+        if ($metaMsg === '' || $metaMsg === null) {
+            return false;
+        }
+        $meta = json_decode((string)$metaMsg, true);
+        return is_array($meta) && isset($meta['content']['whisper']) && $meta['content']['whisper'] == true;
+    }
+
+    /**
+     * True once a human operator has written anything in the chat (whispers
+     * included). After that the chat belongs to people, even if it is sent
+     * back to pending or unassigned by a transfer.
+     */
+    public static function operatorInvolved($chat)
+    {
+        return erLhcoreClassModelmsg::getCount(array('filter' => array('chat_id' => (int)$chat->id), 'filtergt' => array('user_id' => 0))) > 0;
+    }
+
+    /**
+     * Model output goes into the visitor widget as a bot message: never let it
+     * carry raw HTML or HTML snippets (a prompt-injected visitor could ask for them).
+     */
+    public static function sanitizeReply($text)
+    {
+        $text = preg_replace('#\[html_snippet[^\]]*\].*?\[/html_snippet\]#is', '', (string)$text);
+        $text = preg_replace('#\[html[^\]_]*\].*?\[/html\]#is', '', $text);
+        $text = preg_replace('#\[/?html(_snippet)?[^\]]*\]#i', '', $text);
+        return trim($text);
     }
 
     // ------------------------------------------------------------------ model call
@@ -410,7 +459,14 @@ class erLhcoreClassAiAssistant
             // The model call can take seconds, so run it once the request committed.
             $db = ezcDbInstance::get();
             if ($db->inTransaction()) {
-                register_shutdown_function(function () use ($chatId, $text) {
+                // Buffer the response so it can be sent (and the connection closed)
+                // before the model is called, on Apache mod_php as well as PHP-FPM.
+                $buffered = false;
+                if (!function_exists('fastcgi_finish_request') && !function_exists('litespeed_finish_request') && !headers_sent()) {
+                    $buffered = ob_start();
+                }
+                register_shutdown_function(function () use ($chatId, $text, $buffered) {
+                    erLhcoreClassAiAssistant::detachFromClient($buffered);
                     erLhcoreClassAiAssistant::autoReply($chatId, $text);
                 });
                 return;
@@ -419,6 +475,38 @@ class erLhcoreClassAiAssistant
             self::autoReply($chatId, $text);
         } catch (Exception $e) {
             // Never break the visitor's message.
+        }
+    }
+
+    /**
+     * Sends the finished response to the client so it does not wait for the model.
+     */
+    public static function detachFromClient($buffered)
+    {
+        ignore_user_abort(true);
+
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+            return;
+        }
+
+        if (function_exists('litespeed_finish_request')) {
+            litespeed_finish_request();
+            return;
+        }
+
+        if ($buffered && !headers_sent()) {
+            $output = '';
+            while (ob_get_level() > 0) {
+                $output = (string)ob_get_clean() . $output;
+            }
+            if (function_exists('apache_setenv')) {
+                @apache_setenv('no-gzip', '1'); // mod_deflate would hold the response until the script ends
+            }
+            header('Connection: close');
+            header('Content-Length: ' . strlen($output));
+            echo $output;
+            flush();
         }
     }
 
@@ -438,6 +526,11 @@ class erLhcoreClassAiAssistant
 
             $state['replies'] = (int)(isset($state['replies']) ? $state['replies'] : 0);
 
+            if (self::operatorInvolved($chat)) {
+                self::handoff($chat, $state, $settings, 'operator', false);
+                return;
+            }
+
             if (self::wantsHuman($visitorText, $settings['handoff_keywords'])) {
                 self::handoff($chat, $state, $settings, 'visitor_request');
                 return;
@@ -448,10 +541,15 @@ class erLhcoreClassAiAssistant
 
             // An operator may have taken the chat while the model was thinking.
             $fresh = erLhcoreClassModelChat::fetch($chat->id, false);
-            if (!($fresh instanceof erLhcoreClassModelChat) || !self::mayAutoReply($fresh, $settings, self::chatState($fresh))) {
+            if (!($fresh instanceof erLhcoreClassModelChat) || !self::mayAutoReply($fresh, $settings, self::chatState($fresh)) || self::operatorInvolved($fresh)) {
                 return;
             }
             $chat = $fresh;
+            // Re-read so concurrent replies count against autoreply_max.
+            $freshState = self::chatState($chat);
+            $state['replies'] = max($state['replies'], (int)(isset($freshState['replies']) ? $freshState['replies'] : 0));
+
+            $result['text'] = self::sanitizeReply($result['text']);
 
             if ($result['text'] === '' || strpos($result['text'], self::HANDOFF_TOKEN) !== false) {
                 self::handoff($chat, $state, $settings, 'model');

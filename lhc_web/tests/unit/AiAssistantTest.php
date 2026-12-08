@@ -89,6 +89,35 @@ class AiAssistantTest extends TestCase
         $this->assertSame(array('role' => 'assistant', 'content' => 'Hello! How can I help?'), $messages[2]);
     }
 
+    public function testWhispersNeverReachTheModel()
+    {
+        $messages = erLhcoreClassAiAssistant::buildMessages(array(
+            array('user_id' => 0, 'msg' => 'Can I get a refund?', 'meta_msg' => ''),
+            array('user_id' => 7, 'msg' => 'Possible fraud, do not refund', 'meta_msg' => json_encode(array('content' => array('whisper' => true)))),
+        ), $this->settings(), 'autoreply');
+
+        $this->assertCount(2, $messages);
+        $this->assertSame('Can I get a refund?', $messages[1]['content']);
+        $this->assertTrue(erLhcoreClassAiAssistant::isWhisper('{"content":{"whisper":true}}'));
+        $this->assertFalse(erLhcoreClassAiAssistant::isWhisper(''));
+        $this->assertFalse(erLhcoreClassAiAssistant::isWhisper('{"content":{"buttons":[]}}'));
+    }
+
+    public function testModelOutputCannotCarryHtml()
+    {
+        $this->assertSame('Hi there', erLhcoreClassAiAssistant::sanitizeReply('[html]<img src=x onerror=alert(1)>[/html]Hi there'));
+        $this->assertSame('Hi', erLhcoreClassAiAssistant::sanitizeReply('Hi [html_snippet]<script>x</script>[/html_snippet]'));
+        $this->assertSame('[b]Bold[/b] stays', erLhcoreClassAiAssistant::sanitizeReply('[b]Bold[/b] stays'));
+    }
+
+    public function testUrlOriginComparesSchemeHostAndPort()
+    {
+        $this->assertSame('http://gpu-server:8000', erLhcoreClassAiAssistant::urlOrigin('http://GPU-server:8000/v1'));
+        $this->assertSame('https://api.example.com:443', erLhcoreClassAiAssistant::urlOrigin('https://api.example.com/v1'));
+        $this->assertNotSame(erLhcoreClassAiAssistant::urlOrigin('https://api.example.com/v1'), erLhcoreClassAiAssistant::urlOrigin('https://attacker.example/v1'));
+        $this->assertSame('', erLhcoreClassAiAssistant::urlOrigin('not a url'));
+    }
+
     public function testParseResponse()
     {
         $r = erLhcoreClassAiAssistant::parseResponse(json_encode(array(
