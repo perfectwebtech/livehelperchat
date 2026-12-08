@@ -153,4 +153,16 @@ class LoginThrottleTest extends TestCase
         $this->assertSame('admin', erLhcoreClassLoginThrottle::normalizeUsername("  AdMin \n"));
         $this->assertSame(190, mb_strlen(erLhcoreClassLoginThrottle::normalizeUsername(str_repeat('x', 500))));
     }
+
+    public function testAccountCounterIsScopedToTheSourceAddress()
+    {
+        $this->assertSame('admin|203.0.113.5', erLhcoreClassLoginThrottle::accountIdentifier('203.0.113.5', ' Admin '));
+        $this->assertNotSame(
+            erLhcoreClassLoginThrottle::accountIdentifier('203.0.113.5', 'admin'),
+            erLhcoreClassLoginThrottle::accountIdentifier('198.51.100.7', 'admin'),
+            'failures from one address must not lock the account for everyone'
+        );
+        $this->assertSame('admin', erLhcoreClassLoginThrottle::accountIdentifier('', 'admin'));
+        $this->assertLessThanOrEqual(190, mb_strlen(erLhcoreClassLoginThrottle::accountIdentifier('2001:db8::1', str_repeat('x', 500))));
+    }
 }

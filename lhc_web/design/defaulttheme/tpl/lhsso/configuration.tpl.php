@@ -53,6 +53,9 @@
                 <input type="text" class="form-control form-control-sm" name="allowed_domains" placeholder="example.com, example.org" value="<?php echo htmlspecialchars($settings['allowed_domains'])?>" />
             </div>
             <div class="form-group">
+                <label><input type="checkbox" class="me-1" value="on" <?php ($settings['trust_unverified_email'] == 1) ? print 'checked="checked"': print '' ?> name="trust_unverified_email" /><?php echo erTranslationClassLhTranslation::getInstance()->getTranslation('sso/configuration','Trust e-mail addresses the provider has not verified (email_verified missing or false). Only for providers where users cannot set their own address.');?></label>
+            </div>
+            <div class="form-group">
                 <label><input type="checkbox" class="me-1" value="on" <?php ($settings['force_sso'] == 1) ? print 'checked="checked"': print '' ?> name="force_sso" /><?php echo erTranslationClassLhTranslation::getInstance()->getTranslation('sso/configuration','Hide the username/password form on the login page (administrators can still open user/login/(local)/1)');?></label>
             </div>
         </div>

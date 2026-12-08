@@ -66,7 +66,7 @@ switch ($path) {
         }
         $now = time();
         $claims = array('iss' => $issuer, 'aud' => $pending['client_id'], 'sub' => 'mock-user-42', 'iat' => $now, 'exp' => $now + 300, 'nonce' => $pending['nonce'],
-            'preferred_username' => 'sso.user', 'email' => 'sso.user@example.com', 'given_name' => 'Sso', 'family_name' => 'User', 'groups' => array('support-agents'));
+            'preferred_username' => 'sso.user', 'email' => 'sso.user@example.com', 'email_verified' => true, 'given_name' => 'Sso', 'family_name' => 'User', 'groups' => array('support-agents'));
         $header = $b64(json_encode(array('alg' => 'RS256', 'typ' => 'JWT', 'kid' => 'mock-1')));
         $payload = $b64(json_encode($claims));
         openssl_sign($header . '.' . $payload, $sig, $privateKey, OPENSSL_ALGO_SHA256);
@@ -75,7 +75,7 @@ switch ($path) {
 
     case '/userinfo':
         header('Content-Type: application/json');
-        echo json_encode(array('sub' => 'mock-user-42', 'preferred_username' => 'sso.user', 'email' => 'sso.user@example.com'));
+        echo json_encode(array('sub' => 'mock-user-42', 'preferred_username' => 'sso.user', 'email' => 'sso.user@example.com', 'email_verified' => true));
         break;
 
     default:

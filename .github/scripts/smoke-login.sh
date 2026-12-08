@@ -57,6 +57,9 @@ echo "3. REST API login honours the lock"
 STATUS=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE_URL/index.php/restapi/login" \
   --data-urlencode "username=$USERNAME" --data-urlencode "password=$PASSWORD")
 [ "$STATUS" = "429" ] || fail "REST login while locked returned HTTP $STATUS, expected 429"
+# Basic auth on any REST endpoint goes through the same throttle
+BASIC=$(curl -s -u "$USERNAME:$PASSWORD" "$BASE_URL/index.php/restapi/departments")
+grep 'Too many failed login attempts' <<< "$BASIC" > /dev/null || fail "REST API Basic auth is not throttled while locked (got: ${BASIC:0:200})"
 
 echo "4. lock removal restores access"
 php cron.php -s site_admin -c cron/login_monitoring > /dev/null   # prune must not delete an active lock
@@ -121,6 +124,14 @@ IN_GROUP=$(mysql "${mysql_args[@]}" -N -e "SELECT COUNT(*) FROM lh_groupuser gu 
 [ "$IN_GROUP" = "1" ] || fail "group mapping support-agents=1 was not applied"
 SSO_AUDIT=$(mysql "${mysql_args[@]}" -N -e "SELECT COUNT(*) FROM lh_audits WHERE category='SingleSignOn'")
 [ "$SSO_AUDIT" -ge 1 ] || fail "SSO login was not written to the audit log"
+LINKED=$(mysql "${mysql_args[@]}" -N -e "SELECT COUNT(*) FROM lh_users_setting s JOIN lh_users u ON u.id=s.user_id WHERE u.username='sso.user' AND s.identifier='sso_identity'")
+[ "$LINKED" = "1" ] || fail "operator was not bound to the provider identity (got $LINKED links)"
+# an identity-provider error message is shown escaped on the login page
+ERR_JAR="$(mktemp)"
+curl -s -c "$ERR_JAR" -b "$ERR_JAR" -o /dev/null "$BASE_URL/index.php/site_admin/sso/callback?error=access_denied&error_description=%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E"
+ERR_PAGE=$(curl -s -c "$ERR_JAR" -b "$ERR_JAR" "$BASE_URL/index.php/site_admin/user/login")
+grep -F '&lt;img src=x onerror=alert(1)&gt;' <<< "$ERR_PAGE" > /dev/null || fail "identity provider error was not shown (escaped) on the login page"
+if grep -F '<img src=x onerror' <<< "$ERR_PAGE" > /dev/null; then fail "identity provider error was printed as raw HTML"; fi
 # a forged state must be rejected
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL/index.php/site_admin/sso/callback?code=x&state=forged")" = "302" ] || fail "callback with a forged state should redirect back to the login page"
 # "Hide the password form" must still allow the break-glass local login.

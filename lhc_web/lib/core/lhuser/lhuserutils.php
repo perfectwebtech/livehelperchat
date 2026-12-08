@@ -54,6 +54,56 @@ class erLhcoreClassUserUtils
         return true;
     }
 
+    /**
+     * Marks an autologin link nonce as used. Returns false when the nonce was
+     * already consumed, so a leaked link (logs, history, Referer) cannot be
+     * replayed until it expires. Used nonces are kept until the link's own
+     * expiry and pruned afterwards.
+     */
+    public static function consumeAutologinNonce($userId, $nonce, $expiresAt)
+    {
+        $userId = (int)$userId;
+        $identifier = 'autologin_nonce_' . substr(hash('sha256', (string)$nonce), 0, 32);
+
+        $db = ezcDbInstance::get();
+        $db->beginTransaction();
+
+        try {
+            // Serialises concurrent use of links for the same operator.
+            $stmt = $db->prepare('SELECT `id` FROM `lh_users` WHERE `id` = :id FOR UPDATE');
+            $stmt->bindValue(':id', $userId, PDO::PARAM_INT);
+            $stmt->execute();
+
+            $stmt = $db->prepare('SELECT COUNT(*) FROM `lh_users_setting` WHERE `user_id` = :user_id AND `identifier` = :identifier');
+            $stmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
+            $stmt->bindValue(':identifier', $identifier, PDO::PARAM_STR);
+            $stmt->execute();
+
+            if ((int)$stmt->fetchColumn() > 0) {
+                $db->rollback();
+                return false;
+            }
+
+            $stmt = $db->prepare("DELETE FROM `lh_users_setting` WHERE `user_id` = :user_id AND `identifier` LIKE 'autologin\\_nonce\\_%' AND CAST(`value` AS UNSIGNED) < :now");
+            $stmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
+            $stmt->bindValue(':now', time(), PDO::PARAM_INT);
+            $stmt->execute();
+
+            $stmt = $db->prepare('INSERT INTO `lh_users_setting` (`user_id`, `identifier`, `value`) VALUES (:user_id, :identifier, :value)');
+            $stmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
+            $stmt->bindValue(':identifier', $identifier, PDO::PARAM_STR);
+            $stmt->bindValue(':value', (string)(int)$expiresAt, PDO::PARAM_STR);
+            $stmt->execute();
+
+            $db->commit();
+        } catch (Exception $e) {
+            $db->rollback();
+            throw $e;
+        }
+
+        return true;
+    }
+
     public static function updateStats($userlist)
     {
         $remap = array();

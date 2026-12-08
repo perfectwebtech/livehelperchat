@@ -128,10 +128,10 @@ Back-office pages send `Referrer-Policy: strict-origin-when-cross-origin` so cha
 
 *System configuration -> Data retention (GDPR)* sets a retention policy that the hourly `cron/data_retention` job applies to closed chats, live and archived (the Docker scheduler runs it automatically):
 
-* **Anonymise after N days.** Blanks visitor messages and their form data; clears name, e-mail, phone, IP, user agent, referrers, chat variables, additional data, operator remarks, geo position and typing preview; deletes uploaded files and visitor tracking. Country and time zone stay for statistics. Operator messages can be blanked too.
+* **Anonymise after N days.** Blanks visitor and bot messages and their form data, messaging-channel payloads and free-text survey answers; clears name, e-mail, phone, IP, user agent, referrers, chat variables, additional data, operator remarks, geo position and typing preview; deletes uploaded files and visitor tracking. Country and time zone stay for statistics. Operator messages can be blanked too.
 * **Delete after M days.** Removes the chat with its messages and files.
 
-*Data subject requests (export / erase)* finds every live and archived chat of a person by e-mail address or phone number (phone numbers match across formats). **Export** downloads a JSON file with their chats, messages and file names (right of access / portability). **Erase** permanently deletes them after the identifier is typed again (right to erasure). The same is scriptable for ticket automation:
+*Data subject requests (export / erase)* finds every live and archived chat of a person by e-mail address or phone number (phone numbers match when they are the same number in any notation, e.g. `+44 7700 900123` and `0044 7700900123`; set the country calling code in the retention settings so national numbers such as `07700 900123` match too). **Export** downloads a JSON file with their chats, messages and file names (right of access / portability). **Erase** permanently deletes them after the identifier is typed again (right to erasure). The same is scriptable for ticket automation:
 
 ```
 php cli/gdpr.php find   jane@example.com
@@ -158,7 +158,7 @@ Security-relevant actions are always written to the audit log (System configurat
 
 ### Brute-force protection for operator logins
 
-Failed logins (web and REST API) are counted per IP address and per username. When a limit is reached inside the time window further attempts are rejected for the lock duration; every consecutive lock doubles the duration up to a maximum. Locks expire on their own and never disable the account, unlike the older "maximum number of failed logins" option. Limits, durations and active locks (with an unlock button) are managed under *System configuration -> Password requirements*. Defaults: 20 attempts per IP, 5 per username, 15 minute window, 15 minute first lock, 24 hour maximum lock. Expired records are pruned by the `cron/login_monitoring` cron job.
+Failed logins (web and REST API, including Basic-auth API requests) are counted per IP address and per username from that IP address. The username counter is tied to the source address on purpose, so nobody can lock a real operator out by failing logins for their name. When a limit is reached inside the time window further attempts are rejected for the lock duration; every consecutive lock doubles the duration up to a maximum. Locks expire on their own and never disable the account, unlike the older "maximum number of failed logins" option. Limits, durations and active locks (with an unlock button) are managed under *System configuration -> Password requirements*. Defaults: 20 attempts per IP, 5 per username from one IP, 15 minute window, 15 minute first lock, 24 hour maximum lock. Expired records are pruned by the `cron/login_monitoring` cron job.
 
 ## Quick development guide
  * After app is installed disable cache and enable debug output. 

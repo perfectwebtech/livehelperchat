@@ -4,7 +4,8 @@ $currentUser = erLhcoreClassUser::instance();
 
 $fail = function ($message) {
     erLhcoreClassLog::write('SSO callback failed: ' . $message);
-    $_SESSION['lhc_sso_error'] = $message;
+    // Shown on the login page (escaped there); the text can come from the identity provider or the URL.
+    $_SESSION['lhc_sso_error'] = mb_substr((string)$message, 0, 500);
     erLhcoreClassModule::redirect('user/login');
     exit;
 };
@@ -45,7 +46,8 @@ if (isset($_SESSION['logout_reason'])) {
     unset($_SESSION['logout_reason']);
 }
 
-if (!$currentUser->setLoggedUser($user->id)) {
+// setLoggedUser() returns null when this account is already logged in, false on failure.
+if ($currentUser->setLoggedUser($user->id) === false) {
     $fail('Could not start a session for this account');
 }
 
@@ -63,7 +65,7 @@ erLhcoreClassChatEventDispatcher::getInstance()->dispatch('user.sso_login', arra
 
 if ($redirectAfter !== '' && preg_match('#^[A-Za-z0-9+/=_-]+$#', $redirectAfter)) {
     $target = base64_decode($redirectAfter, true);
-    if (is_string($target) && $target !== '' && $target[0] === '/' && substr($target, 0, 2) !== '//') {
+    if (is_string($target) && erLhcoreClassUserUtils::isValidRedirectPath($target)) {
         erLhcoreClassModule::redirect($target);
         exit;
     }

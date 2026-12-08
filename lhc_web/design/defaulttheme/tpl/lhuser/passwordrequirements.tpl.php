@@ -61,7 +61,7 @@
     </div>
 
     <h5><?php echo erTranslationClassLhTranslation::getInstance()->getTranslation('user/loginthrottle','Brute-force protection');?></h5>
-    <p class="text-muted small"><?php echo erTranslationClassLhTranslation::getInstance()->getTranslation('user/loginthrottle','Failed logins are counted per IP address and per username. When a limit is reached inside the time window, further attempts are rejected for the lock duration. Every consecutive lock doubles the duration up to the maximum. Locks expire on their own and never disable the account.');?></p>
+    <p class="text-muted small"><?php echo erTranslationClassLhTranslation::getInstance()->getTranslation('user/loginthrottle','Failed logins are counted per IP address and per username from that IP address, so nobody can lock a real operator out from elsewhere. When a limit is reached inside the time window, further attempts are rejected for the lock duration. Every consecutive lock doubles the duration up to the maximum. Locks expire on their own and never disable the account.');?></p>
 
     <div class="form-group">
         <label><input type="checkbox" class="me-1" value="on" <?php ($throttle_settings['throttle_enabled'] == 1) ? print 'checked="checked"': print '' ?> name="throttle_enabled" /><?php echo erTranslationClassLhTranslation::getInstance()->getTranslation('user/loginthrottle','Enable brute-force protection for operator logins (web and REST API)');?></label>
@@ -73,7 +73,7 @@
                 <input type="number" min="0" class="form-control form-control-sm" name="throttle_ip_attempts" value="<?php echo htmlspecialchars($throttle_settings['throttle_ip_attempts']) ?>" />
             </div>
             <div class="form-group">
-                <label><?php echo erTranslationClassLhTranslation::getInstance()->getTranslation('user/loginthrottle','Failed attempts allowed per username (0 - disable this counter)');?></label>
+                <label><?php echo erTranslationClassLhTranslation::getInstance()->getTranslation('user/loginthrottle','Failed attempts allowed per username from one IP address (0 - disable this counter)');?></label>
                 <input type="number" min="0" class="form-control form-control-sm" name="throttle_user_attempts" value="<?php echo htmlspecialchars($throttle_settings['throttle_user_attempts']) ?>" />
             </div>
             <div class="form-group">

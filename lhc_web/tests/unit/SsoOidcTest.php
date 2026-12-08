@@ -131,4 +131,28 @@ class SsoOidcTest extends TestCase
         $this->assertSame(7, $s['default_group_id']);
         $this->assertSame('openid profile email', $s['scopes']);
     }
+
+    public function testEmailMustBeVerifiedUnlessTrusted()
+    {
+        $settings = erLhcoreClassSsoOidc::normalizeSettings(array());
+        $this->assertFalse(erLhcoreClassSsoOidc::emailIsVerified(array('email' => 'a@b.com'), $settings), 'missing email_verified');
+        $this->assertFalse(erLhcoreClassSsoOidc::emailIsVerified(array('email' => 'a@b.com', 'email_verified' => false), $settings));
+        $this->assertFalse(erLhcoreClassSsoOidc::emailIsVerified(array('email' => 'a@b.com', 'email_verified' => 'yes'), $settings));
+        $this->assertTrue(erLhcoreClassSsoOidc::emailIsVerified(array('email' => 'a@b.com', 'email_verified' => true), $settings));
+        $this->assertTrue(erLhcoreClassSsoOidc::emailIsVerified(array('email' => 'a@b.com', 'email_verified' => 'true'), $settings));
+
+        $trusting = erLhcoreClassSsoOidc::normalizeSettings(array('trust_unverified_email' => 1));
+        $this->assertTrue(erLhcoreClassSsoOidc::emailIsVerified(array('email' => 'a@b.com'), $trusting));
+    }
+
+    public function testIdentityHashDependsOnIssuerAndSubject()
+    {
+        $a = erLhcoreClassSsoOidc::normalizeSettings(array('issuer' => 'https://idp-a.example.com'));
+        $b = erLhcoreClassSsoOidc::normalizeSettings(array('issuer' => 'https://idp-b.example.com'));
+        $h = erLhcoreClassSsoOidc::identityHash(array('sub' => '42'), $a);
+        $this->assertSame(64, strlen($h));
+        $this->assertSame($h, erLhcoreClassSsoOidc::identityHash(array('sub' => '42'), $a));
+        $this->assertNotSame($h, erLhcoreClassSsoOidc::identityHash(array('sub' => '43'), $a));
+        $this->assertNotSame($h, erLhcoreClassSsoOidc::identityHash(array('sub' => '42'), $b));
+    }
 }

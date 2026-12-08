@@ -16,6 +16,7 @@ if (isset($_POST['StoreSsoSettings'])) {
         'auto_provision' => new ezcInputFormDefinitionElement(ezcInputFormDefinitionElement::OPTIONAL, 'boolean'),
         'sync_groups' => new ezcInputFormDefinitionElement(ezcInputFormDefinitionElement::OPTIONAL, 'boolean'),
         'force_sso' => new ezcInputFormDefinitionElement(ezcInputFormDefinitionElement::OPTIONAL, 'boolean'),
+        'trust_unverified_email' => new ezcInputFormDefinitionElement(ezcInputFormDefinitionElement::OPTIONAL, 'boolean'),
         'default_group_id' => new ezcInputFormDefinitionElement(ezcInputFormDefinitionElement::OPTIONAL, 'int', array('min_range' => 0)),
     );
 
@@ -28,7 +29,7 @@ if (isset($_POST['StoreSsoSettings'])) {
     $data = array();
 
     foreach (array_keys($definition) as $key) {
-        if (in_array($key, array('enabled', 'auto_provision', 'sync_groups', 'force_sso'))) {
+        if (in_array($key, array('enabled', 'auto_provision', 'sync_groups', 'force_sso', 'trust_unverified_email'))) {
             $data[$key] = ($form->hasValidData($key) && $form->$key == true) ? 1 : 0;
         } elseif ($form->hasValidData($key)) {
             $data[$key] = $form->$key;

@@ -141,6 +141,14 @@ class erLhcoreClassRestAPIHandler
                     throw new Exception(erTranslationClassLhTranslation::getInstance()->getTranslation('user/login','Authorization failed!'));
                 }
 
+                // Same brute-force limits as the login forms.
+                $throttleIp = erLhcoreClassIPDetect::getIP();
+                $throttleRetryAfter = erLhcoreClassLoginThrottle::getRetryAfter($throttleIp, $apiData[0]);
+                if ($throttleRetryAfter > 0) {
+                    header('Retry-After: ' . $throttleRetryAfter);
+                    throw new Exception(erLhcoreClassLoginThrottle::getLockedMessage($throttleRetryAfter));
+                }
+
                 $user = erLhcoreClassModelUser::findOne(array('filter' => array('username' => $apiData[0])));
 
                 // Always run password_verify so response time does not reveal whether the username exists
@@ -149,6 +157,8 @@ class erLhcoreClassRestAPIHandler
                     : (password_verify($apiData[1], '$2y$10$TSJv59MKTA7CjWa2EdecfOwsw9omyl1IHMfCLD8x9VuPaFpO4V4m2') && false);
 
                 if (!($user instanceof erLhcoreClassModelUser) || !$passwordValid) {
+
+                    erLhcoreClassLoginThrottle::recordFailure($throttleIp, $apiData[0]);
 
                     if ($user instanceof erLhcoreClassModelUser) {
                         erLhcoreClassModelUserLogin::logUserAction(array(
@@ -162,6 +172,8 @@ class erLhcoreClassRestAPIHandler
 
                     throw new Exception(erTranslationClassLhTranslation::getInstance()->getTranslation('lhrestapi/validation', 'Authorization failed!'));
                 } else {
+                    erLhcoreClassLoginThrottle::recordSuccess($throttleIp, $apiData[0]);
+
                     if (!$user->hasAccessTo('lhrestapi','use_direct_logins')){
                         throw new Exception(htmlspecialchars_decode(erTranslationClassLhTranslation::getInstance()->getTranslation('lhrestapi/validation', 'You do not have permission to use REST API directly. "lhrestapi", "use_direct_logins" is missing!')));
                     } else {

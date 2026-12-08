@@ -36,6 +36,7 @@ class erLhcoreClassSsoOidc
         'auto_provision' => 1,      // create unknown operators on first login
         'sync_groups' => 0,         // on every login, align mapped groups with the provider
         'allowed_domains' => '',    // comma separated email domains, empty = any
+        'trust_unverified_email' => 0, // use the e-mail claim even when email_verified is not true
         'force_sso' => 0,           // hide the password form (append ?local=1 to show it)
     );
 
@@ -447,14 +448,69 @@ class erLhcoreClassSsoOidc
     }
 
     /**
-     * Finds (by username, then e-mail) or creates the operator and applies group mapping.
+     * Finds the operator (by linked identity; on first sign-in by username, then
+     * verified e-mail) or creates it, binds it to the identity and applies group mapping.
      *
      * @return erLhcoreClassModelUser
      */
+    /** User setting that binds an operator to one provider identity (issuer + subject). */
+    const IDENTITY_SETTING = 'sso_identity';
+
+    public static function identityHash(array $claims, array $settings)
+    {
+        return hash('sha256', $settings['issuer'] . '|' . (string)$claims['sub']);
+    }
+
+    /**
+     * True when the provider vouches for the e-mail address. Providers that
+     * let users type any address (open sign-up, unverified profile edits)
+     * must not be able to claim an operator account through it.
+     */
+    public static function emailIsVerified(array $claims, array $settings)
+    {
+        if ($settings['trust_unverified_email'] == 1) {
+            return true;
+        }
+        return isset($claims['email_verified']) && ($claims['email_verified'] === true || $claims['email_verified'] === 'true');
+    }
+
+    /**
+     * @return erLhcoreClassModelUser|null operator already bound to this identity
+     */
+    public static function findLinkedUser($identity)
+    {
+        $link = erLhcoreClassModelUserSetting::findOne(array('filter' => array('identifier' => self::IDENTITY_SETTING, 'value' => $identity)));
+        if ($link instanceof erLhcoreClassModelUserSetting) {
+            $user = erLhcoreClassModelUser::fetch($link->user_id);
+            if ($user instanceof erLhcoreClassModelUser) {
+                return $user;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @return string identity hash the operator is bound to, '' when not linked yet
+     */
+    public static function linkedIdentity($userId)
+    {
+        $link = erLhcoreClassModelUserSetting::findOne(array('filter' => array('identifier' => self::IDENTITY_SETTING, 'user_id' => (int)$userId)));
+        return $link instanceof erLhcoreClassModelUserSetting ? (string)$link->value : '';
+    }
+
     public static function provisionUser(array $claims, array $settings)
     {
         $username = self::usernameFromClaims($claims, $settings);
         $email = !empty($claims[$settings['email_claim']]) && is_string($claims[$settings['email_claim']]) ? mb_strtolower(trim($claims[$settings['email_claim']])) : '';
+        $emailVerified = $email !== '' && self::emailIsVerified($claims, $settings);
+
+        if ($email !== '' && !$emailVerified) {
+            // Not trusted for matching, the domain check or the stored address.
+            if ($username === $email) {
+                $username = !empty($claims['sub']) && is_string($claims['sub']) ? mb_strtolower(trim($claims['sub'])) : '';
+            }
+            $email = '';
+        }
 
         if ($username === '') {
             throw new Exception('Identity provider did not supply a usable username');
@@ -465,9 +521,26 @@ class erLhcoreClassSsoOidc
             throw new Exception('Your account domain is not allowed to sign in here');
         }
 
-        $user = erLhcoreClassModelUser::findOne(array('filter' => array('username' => $username)));
-        if (!($user instanceof erLhcoreClassModelUser) && $email !== '') {
-            $user = erLhcoreClassModelUser::findOne(array('filter' => array('email' => $email)));
+        $identity = self::identityHash($claims, $settings);
+
+        // 1. The operator this provider identity signed in as before.
+        $user = self::findLinkedUser($identity);
+
+        // 2. First sign-in: an existing operator with the same username, then the same verified e-mail.
+        if (!($user instanceof erLhcoreClassModelUser)) {
+            $user = erLhcoreClassModelUser::findOne(array('filter' => array('username' => $username)));
+            if (!($user instanceof erLhcoreClassModelUser) && $email !== '') {
+                $user = erLhcoreClassModelUser::findOne(array('filter' => array('email' => $email)));
+            }
+
+            // An operator bound to another provider identity cannot be claimed by a look-alike account.
+            if ($user instanceof erLhcoreClassModelUser) {
+                $existingLink = self::linkedIdentity($user->id);
+                if ($existingLink !== '' && !hash_equals($existingLink, $identity)) {
+                    erLhcoreClassAuditTrail::record(erLhcoreClassAuditTrail::CATEGORY_SSO, 'denied_identity_mismatch', array('user_id' => (int)$user->id, 'username' => $username, 'email' => $email, 'sub' => $claims['sub']), $user->id);
+                    throw new Exception('This operator account is linked to a different single sign-on identity');
+                }
+            }
         }
 
         $created = false;
@@ -497,6 +570,10 @@ class erLhcoreClassSsoOidc
         if ($user->disabled == 1) {
             erLhcoreClassAuditTrail::record(erLhcoreClassAuditTrail::CATEGORY_SSO, 'denied_disabled', array('user_id' => (int)$user->id, 'username' => $user->username), $user->id);
             throw new Exception('Your account is disabled!');
+        }
+
+        if (self::linkedIdentity($user->id) === '') {
+            erLhcoreClassModelUserSetting::setSetting(self::IDENTITY_SETTING, $identity, $user->id, true);
         }
 
         $mapped = self::mappedGroupIds($claims, $settings);

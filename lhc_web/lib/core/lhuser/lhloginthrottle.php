@@ -5,12 +5,17 @@
  *
  * Two independent counters are kept for every failed login:
  *  - one per source IP address, so a single host cannot hammer many accounts;
- *  - one per username, so a distributed attack on one account is still slowed down.
+ *  - one per username and source IP address, so one host cannot keep guessing
+ *    the password of one account.
+ *
+ * The account counter is deliberately scoped to the source address: a counter
+ * per username alone would let anyone lock a real operator (including the
+ * administrator) out indefinitely just by failing logins for that name.
  *
  * Each counter is a rolling window. Once the configured number of failures is
  * reached inside the window the identifier is locked for `lock` minutes. Every
  * consecutive lock doubles the lock duration up to `lock_max` minutes, and a
- * successful login resets the username counter.
+ * successful login resets the account counter for that address.
  *
  * Unlike the existing `max_attempts` option (which permanently disables the
  * account and therefore lets an attacker lock administrators out) a throttle
@@ -165,7 +170,7 @@ class erLhcoreClassLoginThrottle
     }
 
     /**
-     * A successful login clears the username counter. The IP counter is left
+     * A successful login clears the account counter for this address. The IP counter is left
      * alone on purpose: one valid credential must not reset the budget an
      * attacker has for guessing other accounts from the same host.
      */
@@ -176,7 +181,7 @@ class erLhcoreClassLoginThrottle
         }
 
         try {
-            $record = self::findRecord(erLhcoreClassModelLoginThrottle::TYPE_USERNAME, self::normalizeUsername($username));
+            $record = self::findRecord(erLhcoreClassModelLoginThrottle::TYPE_USERNAME, self::accountIdentifier($ip, $username));
 
             if ($record instanceof erLhcoreClassModelLoginThrottle) {
                 $record->removeThis();
@@ -358,10 +363,19 @@ class erLhcoreClassLoginThrottle
 
         $username = self::normalizeUsername($username);
         if ($username !== '') {
-            $list[erLhcoreClassModelLoginThrottle::TYPE_USERNAME] = $username;
+            $list[erLhcoreClassModelLoginThrottle::TYPE_USERNAME] = self::accountIdentifier($ip, $username);
         }
 
         return $list;
+    }
+
+    /**
+     * Identifier of the per-account counter: normalized username plus source address.
+     */
+    public static function accountIdentifier($ip, $username)
+    {
+        $ip = mb_substr(trim((string)$ip), 0, 45);
+        return mb_substr(self::normalizeUsername($username), 0, 190 - 1 - mb_strlen($ip)) . ($ip !== '' ? '|' . $ip : '');
     }
 
     private static function findRecord($type, $identifier)
