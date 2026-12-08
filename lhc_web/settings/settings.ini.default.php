@@ -18,6 +18,8 @@ return array (
                     'modulecompile' => false,
                     'force_virtual_host' => false,
                     'proxy_mode' => false,
+                    'trusted_proxies' => array(), // proxies whose client-IP header is honoured when proxy_mode is on; empty = loopback/private addresses only. IP, CIDR, a.b.c.* or start-end
+                    'proxy_header' => 'HTTP_X_FORWARDED_FOR', // or e.g. HTTP_CF_CONNECTING_IP / HTTP_X_REAL_IP (a single IP)
                     'disable_rest_api_by_user' => false,
                     'one_login_per_account' => false,
                     'php_session_cookie_name' => '',

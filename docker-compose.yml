@@ -22,6 +22,8 @@ x-lhc-env: &lhc-env
   LHC_METRICS_TOKEN: ${LHC_METRICS_TOKEN:-}
   LHC_HSTS_MAX_AGE: ${LHC_HSTS_MAX_AGE:-}
   LHC_PROXY_MODE: ${LHC_PROXY_MODE:-}
+  LHC_TRUSTED_PROXIES: ${LHC_TRUSTED_PROXIES:-}
+  LHC_PROXY_HEADER: ${LHC_PROXY_HEADER:-}
   LHC_TRUSTED_HOST_PATTERNS: ${LHC_TRUSTED_HOST_PATTERNS:-}
   # Optional AI assistant model server; these override the values in the settings page.
   LHC_AI_BASE_URL: ${LHC_AI_BASE_URL:-}

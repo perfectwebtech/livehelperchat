@@ -92,6 +92,8 @@ Database credentials and secrets can come from the environment instead of `setti
 | `LHC_METRICS_TOKEN` | enables the Prometheus metrics endpoint |
 | `LHC_HSTS_MAX_AGE` | Strict-Transport-Security max-age on HTTPS responses |
 | `LHC_PROXY_MODE` | trust `X-Forwarded-For` (behind a trusted proxy only) |
+| `LHC_TRUSTED_PROXIES` | comma separated proxy addresses or ranges allowed to set the client IP; empty trusts only loopback and private addresses |
+| `LHC_PROXY_HEADER` | header holding the client IP, e.g. `HTTP_CF_CONNECTING_IP` (default `HTTP_X_FORWARDED_FOR`) |
 | `LHC_TRUSTED_HOST_PATTERNS` | comma separated regular expressions for host names allowed in generated links |
 | `LHC_DEBUG_OUTPUT` | debug output |
 | `LHC_REDIS_HOST`, `LHC_REDIS_PORT`, `LHC_REDIS_PASSWORD` | Redis connection |
