@@ -15,8 +15,16 @@
 
 	reverse_proxy web:80 {
 		# Caddy sets X-Forwarded-For / -Proto / -Host itself and replaces any
-		# X-Forwarded-For sent by the client, so with LHC_PROXY_MODE=1 the app
-		# sees the real visitor IP and visitors cannot spoof it.
+		# X-Forwarded-For sent by the client. With LHC_PROXY_MODE=1 the app also
+		# trusts CF-Connecting-IP first, so drop that and the other client-IP
+		# headers here: otherwise a visitor could choose their own IP address
+		# (and get round login throttling, IP blocks and API key IP limits).
+		# Behind Cloudflare, remove the CF-Connecting-IP line and only accept
+		# traffic from Cloudflare's address ranges.
+		header_up -CF-Connecting-IP
+		header_up -True-Client-IP
+		header_up -X-Real-IP
+		header_up -X-Forwarded-Ssl
 	}
 
 	log {

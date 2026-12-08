@@ -20,13 +20,16 @@ x-lhc-env: &lhc-env
   LHC_SECRET_HASH: ${LHC_SECRET_HASH:?set LHC_SECRET_HASH in .env (64+ random characters)}
   LHC_HEALTH_TOKEN: ${LHC_HEALTH_TOKEN:-}
   LHC_METRICS_TOKEN: ${LHC_METRICS_TOKEN:-}
-  LHC_HSTS_MAX_AGE: ${LHC_HSTS_MAX_AGE:-0}
-  LHC_PROXY_MODE: ${LHC_PROXY_MODE:-0}
+  LHC_HSTS_MAX_AGE: ${LHC_HSTS_MAX_AGE:-}
+  LHC_PROXY_MODE: ${LHC_PROXY_MODE:-}
   LHC_TRUSTED_HOST_PATTERNS: ${LHC_TRUSTED_HOST_PATTERNS:-}
   # Optional AI assistant model server; these override the values in the settings page.
   LHC_AI_BASE_URL: ${LHC_AI_BASE_URL:-}
   LHC_AI_MODEL: ${LHC_AI_MODEL:-}
   LHC_AI_API_KEY: ${LHC_AI_API_KEY:-}
+  # Path *inside the container* to a file holding the key (mount it with a
+  # docker-compose.override.yml, see AI-ASSISTANT.md). Used instead of LHC_AI_API_KEY.
+  LHC_AI_API_KEY_FILE: ${LHC_AI_API_KEY_FILE:-}
 
 x-lhc-volumes: &lhc-volumes
   - lhc-data:/data
@@ -83,8 +86,14 @@ services:
       LHC_ROLE: scheduler
     command: ["/opt/lhc/scheduler.sh"]
     volumes: *lhc-volumes
+    # Unhealthy when no job has finished for 20 minutes (each job is capped by
+    # LHC_SCHEDULER_JOB_TIMEOUT, default 900 s).
     healthcheck:
-      disable: true
+      test: ["CMD-SHELL", "find /tmp/lhc-scheduler.heartbeat -mmin -20 | grep -q ."]
+      interval: 30s
+      timeout: 10s
+      start_period: 10m
+      retries: 3
 
   # Automatic HTTPS. Enable with: docker compose --profile tls up -d
   # Needs LHC_DOMAIN pointing at this server, ports 80/443 open, LHC_PROXY_MODE=1.
@@ -111,6 +120,7 @@ services:
   # and set LHC_AI_BASE_URL=http://ollama:11434/v1, LHC_AI_MODEL=qwen2.5:7b-instruct.
   # Not published on the host: only the web container reaches it.
   ollama:
+    # Pin a tested version in production, e.g. LHC_OLLAMA_IMAGE=ollama/ollama:<version>.
     image: ${LHC_OLLAMA_IMAGE:-ollama/ollama:latest}
     profiles: ["ai"]
     restart: unless-stopped

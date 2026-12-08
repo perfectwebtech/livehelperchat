@@ -25,6 +25,28 @@ if [ ! -L settings/settings.ini.php ]; then
     ln -s "$DATA_DIR/settings/settings.ini.php" settings/settings.ini.php
 fi
 
+# 1b. refuse the placeholder secrets from .env.example ---------------------------
+# A forgotten "change-me-..." value would otherwise become the live admin or
+# database password, or a guessable secret for autologin and password links.
+check_secret() {
+    name="$1"; min="$2"
+    value="$(printenv "$name" || true)"
+    [ -n "$value" ] || return 0
+    case "$value" in
+        change-me*) log "ERROR: $name still has the placeholder value from .env.example; set a real value"; exit 1 ;;
+    esac
+    if [ "${#value}" -lt "$min" ]; then
+        log "ERROR: $name must be at least $min characters (generate one with: openssl rand -hex 40)"
+        exit 1
+    fi
+}
+if [ "${LHC_ALLOW_PLACEHOLDER_SECRETS:-0}" != "1" ]; then
+    check_secret LHC_SECRET_HASH 32
+    check_secret LHC_ADMIN_PASSWORD 1
+    check_secret LHC_DB_PASSWORD 1
+    check_secret MARIADB_ROOT_PASSWORD 1
+fi
+
 # 2. database reachable? -------------------------------------------------------
 if [ -n "${LHC_DB_HOST:-}" ]; then
     log "waiting for database ${LHC_DB_HOST}:${LHC_DB_PORT:-3306}"
@@ -36,6 +58,13 @@ if [ -n "${LHC_DB_HOST:-}" ]; then
         }
         fwrite(STDERR, "database not reachable: " . $e->getMessage() . "\n"); exit(1);
     '
+fi
+
+# Data files shipped in the image (GeoIP database) live under var/, which is a
+# volume: refresh them from the image so an upgrade does not leave old copies.
+if [ -d "$TOOLS_DIR/var-dist/external" ]; then
+    mkdir -p var/external
+    cp -a "$TOOLS_DIR/var-dist/external/." var/external/
 fi
 
 # Writable for www-data (owner and group): the installer also checks the group bits.
@@ -64,6 +93,22 @@ fi
 # 3. first boot install --------------------------------------------------------
 if [ "$ROLE" = "web" ] && ! is_installed; then
     if [ -n "${LHC_ADMIN_PASSWORD:-}${LHC_ADMIN_PASSWORD_FILE:-}" ] && [ "${LHC_SKIP_INSTALL:-0}" != "1" ]; then
+        # Tables but no "installed" flag: an earlier first boot was interrupted
+        # (container killed, out of memory). Installing again would fail on
+        # "table exists" in a restart loop, so stop with instructions instead.
+        if [ -n "${LHC_DB_HOST:-}" ] && php -r '
+            $env = function ($n, $d = "") { $v = getenv($n); if ($v === false && ($f = getenv($n . "_FILE")) && is_readable($f)) { $v = rtrim(file_get_contents($f), "\r\n"); } return $v === false ? $d : $v; };
+            try {
+                $db = new PDO("mysql:host=" . $env("LHC_DB_HOST") . ";port=" . $env("LHC_DB_PORT", "3306") . ";dbname=" . $env("LHC_DB_DATABASE"), $env("LHC_DB_USER"), $env("LHC_DB_PASSWORD"));
+                exit($db->query("SHOW TABLES LIKE \"lh_users\"")->fetchColumn() ? 0 : 1);
+            } catch (Exception $e) { exit(1); }
+        '; then
+            log "ERROR: the database already has Live Helper Chat tables but this installation is not marked as installed."
+            log "An earlier first-boot install was probably interrupted. Either restore a backup (deploy/restore.sh),"
+            log "or, if this is a new server with no data, empty the database and start again:"
+            log "  docker compose down -v && docker compose up -d"
+            exit 1
+        fi
         log "not installed yet, installing from environment"
         php "$TOOLS_DIR/install-from-env.php"
     else

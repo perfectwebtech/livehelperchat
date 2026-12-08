@@ -70,12 +70,24 @@ Operations
 
 ## 4. Updates and rollback
 
+Built from this checkout (`LHC_IMAGE` not set):
+
 ```bash
 cd /opt/livehelperchat
 deploy/backup.sh                         # always back up first
-git pull                                 # or set LHC_IMAGE to a new release tag
+git pull
 docker compose --profile tls up -d --build
 docker compose logs web | tail -n 20     # "applying bundled database schema" / "up to date"
+```
+
+Released image (`LHC_IMAGE=ghcr.io/<owner>/<repo>:vX.Y.Z` in `.env`): change the tag in `.env`, then pull instead of building. Never add `--build` here: it would build the local checkout and tag it with the release name.
+
+```bash
+cd /opt/livehelperchat
+deploy/backup.sh
+docker compose pull
+docker compose --profile tls up -d
+docker compose logs web | tail -n 20
 ```
 
 The web container applies the bundled database schema on every start (`LHC_AUTO_MIGRATE=1`). To preview the changes of a new version first: `docker compose run --rm --no-deps -e LHC_AUTO_MIGRATE=0 web php cli/update-db.php --dry-run`.

@@ -24,7 +24,8 @@ RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
         echo 'opcache.enable=1'; \
         echo 'opcache.memory_consumption=192'; \
         echo 'opcache.max_accelerated_files=20000'; \
-        echo 'opcache.validate_timestamps=0'; \
+        echo 'opcache.validate_timestamps=1'; \
+        echo 'opcache.revalidate_freq=2'; \
         echo 'expose_php=Off'; \
         echo 'upload_max_filesize=20M'; \
         echo 'post_max_size=20M'; \
@@ -37,7 +38,11 @@ COPY --from=vendor /app/lib/vendor /var/www/html/lib/vendor
 
 # Entrypoint, first-boot installer and job scheduler live outside the web root.
 COPY docker/ /opt/lhc/
-RUN chmod +x /opt/lhc/entrypoint.sh /opt/lhc/scheduler.sh
+RUN chmod +x /opt/lhc/entrypoint.sh /opt/lhc/scheduler.sh \
+    # var/ is a volume in compose; keep a copy of the data files the image ships
+    # there so the entrypoint can refresh them after an upgrade.
+    && mkdir -p /opt/lhc/var-dist \
+    && cp -a /var/www/html/var/external /opt/lhc/var-dist/
 
 WORKDIR /var/www/html
 

@@ -113,15 +113,16 @@ curl -skf "$TLS_URL/index.php/system/health" | grep '"status":"ok"' > /dev/null 
 TLS_HEADERS="$(curl -sk -D - -o /dev/null "$TLS_URL/index.php/site_admin/user/login")"
 grep -i '^set-cookie: PHPSESSID=.*; secure' <<< "$TLS_HEADERS" > /dev/null || fail "session cookie over HTTPS lacks the Secure flag"
 grep -i '^strict-transport-security: max-age=300' <<< "$TLS_HEADERS" > /dev/null || fail "HSTS missing over HTTPS"
-# A failed login records the client IP. Caddy replaces client-sent X-Forwarded-For,
-# so the app must log the docker gateway (the real peer), not the spoofed address.
+# A failed login records the client IP. Caddy replaces client-sent X-Forwarded-For
+# and drops CF-Connecting-IP / X-Real-IP, so the app must log the docker gateway
+# (the real peer), not a spoofed address.
 TLS_JAR="$(mktemp)"
 TOKEN=$(curl -sk -c "$TLS_JAR" -b "$TLS_JAR" "$TLS_URL/index.php/site_admin/user/login" | grep -o 'name="csfr_token" value="[^"]*"' | head -1 | sed 's/.*value="//; s/"$//')
-curl -sk -c "$TLS_JAR" -b "$TLS_JAR" -o /dev/null -H 'X-Forwarded-For: 203.0.113.50' -X POST "$TLS_URL/index.php/site_admin/user/login" \
+curl -sk -c "$TLS_JAR" -b "$TLS_JAR" -o /dev/null -H 'X-Forwarded-For: 203.0.113.50' -H 'CF-Connecting-IP: 203.0.113.51' -H 'X-Real-IP: 203.0.113.52' -X POST "$TLS_URL/index.php/site_admin/user/login" \
   --data-urlencode "Username=admin" --data-urlencode "Password=wrong-on-purpose" --data-urlencode "csfr_token=$TOKEN" --data-urlencode "Login=Login"
 GATEWAY=$(docker network inspect "$(docker compose ps -q web | xargs docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}')" -f '{{(index .IPAM.Config 0).Gateway}}')
 LOGGED_IP=$(docker compose exec -T db sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" -N -e "SELECT ip FROM lh_users_login ORDER BY id DESC LIMIT 1"')
-[ "$LOGGED_IP" = "$GATEWAY" ] || fail "app logged client IP '$LOGGED_IP', expected the real peer '$GATEWAY' (proxy mode / X-Forwarded-For handling)"
+[ "$LOGGED_IP" = "$GATEWAY" ] || fail "app logged client IP '$LOGGED_IP', expected the real peer '$GATEWAY' (proxy mode / spoofed client IP headers)"
 
 echo "10. disaster recovery: back up, destroy every volume, restore"
 db_query() { printf '%s\n' "$1" | docker compose exec -T db sh -c 'exec mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" -N'; }

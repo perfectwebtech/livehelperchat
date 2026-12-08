@@ -62,7 +62,9 @@ class erConfigClassLhConfig
                     $value = rtrim((string)file_get_contents($file), "\r\n");
                 }
             }
-            if ($value !== false) {
+            // An empty value means "not set": docker compose passes every
+            // variable it knows, and '' must not silently replace settings.ini.php.
+            if ($value !== false && $value !== '') {
                 $values[$name] = (string)$value;
             }
         }
@@ -261,6 +263,12 @@ class erConfigClassLhConfig
     public function save()
     {
         file_put_contents('settings/settings.ini.php',"<?php\n return ".var_export($this->getPersistableConf(),true).";\n?>");
+
+        // The file is include()d: make the next request see the new values right away.
+        if (function_exists('opcache_invalidate')) {
+            @opcache_invalidate('settings/settings.ini.php', true);
+            @opcache_invalidate(realpath('settings/settings.ini.php') ?: 'settings/settings.ini.php', true);
+        }
     }
 }
 
