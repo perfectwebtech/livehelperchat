@@ -171,15 +171,22 @@ LAST_REQUEST=$(cat "${TMPDIR:-/tmp}/lhc-mock-llm-last.json")
 grep -q '\[email\]' <<< "$LAST_REQUEST" || fail "personal data was not masked before reaching the model"
 grep -q 'ai.visitor@example.com' <<< "$LAST_REQUEST" && fail "visitor e-mail reached the model server"
 grep -q '"model":"ci-model"' <<< "$LAST_REQUEST" || fail "configured model was not requested"
+# The visitor's request returns before the model is called (the reply is
+# written after the response is sent). php -S serves one request at a time, so
+# a follow-up request returns only once that background work has finished.
+visitor_says() {
+  curl -s -o /dev/null -X POST --data-urlencode "msg=$1" "$BASE_URL/index.php/chat/addmsguser/$AI_ID/$AI_HASH"
+  curl -s -o /dev/null "$BASE_URL/index.php/system/health"
+}
 # visitor writes while waiting: the assistant answers as the bot
-curl -s -o /dev/null -X POST --data-urlencode "msg=When are you open?" "$BASE_URL/index.php/chat/addmsguser/$AI_ID/$AI_HASH"
+visitor_says "When are you open?"
 BOT_REPLIES=$(mysql "${mysql_args[@]}" -N -e "SELECT COUNT(*) FROM lh_msg WHERE chat_id=$AI_ID AND user_id=-2 AND msg LIKE 'We are open from 9:00%'")
 [ "$BOT_REPLIES" = "1" ] || fail "assistant did not answer the waiting visitor (found $BOT_REPLIES replies)"
 # a question the model cannot answer hands the chat to the team, then the assistant stays quiet
-curl -s -o /dev/null -X POST --data-urlencode "msg=I want a refund" "$BASE_URL/index.php/chat/addmsguser/$AI_ID/$AI_HASH"
+visitor_says "I want a refund"
 OUT=$(mysql "${mysql_args[@]}" -N -e "SELECT chat_variables FROM lh_chat WHERE id=$AI_ID"); grep -q '"handoff":true' <<< "$OUT" || fail "model [HANDOFF] did not hand the chat to the team"
 OUT=$(mysql "${mysql_args[@]}" -N -e "SELECT COUNT(*) FROM lh_msg WHERE chat_id=$AI_ID AND user_id=-2 AND msg LIKE 'Let me connect you%'"); grep -qx 1 <<< "$OUT" || fail "handoff message was not shown to the visitor"
-curl -s -o /dev/null -X POST --data-urlencode "msg=Hello again" "$BASE_URL/index.php/chat/addmsguser/$AI_ID/$AI_HASH"
+visitor_says "Hello again"
 [ "$(mysql "${mysql_args[@]}" -N -e "SELECT COUNT(*) FROM lh_msg WHERE chat_id=$AI_ID AND user_id=-2")" = "2" ] || fail "assistant kept answering after the handoff"
 AI_AUDITS=$(mysql "${mysql_args[@]}" -N -e "SELECT COUNT(*) FROM lh_audits WHERE category='AI'")
 [ "$AI_AUDITS" -ge 3 ] || fail "AI calls were not written to the audit log (found $AI_AUDITS)"
