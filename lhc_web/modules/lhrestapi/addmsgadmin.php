@@ -103,7 +103,7 @@ try {
                     $msg->user_id = $messageUserId;
                     $msg->time = time();
 
-                    if (strpos($msg->msg,'[html]') !== false && !erLhcoreClassRestAPIHandler::hasAccessTo('lhchat','htmlbbcodeenabled')) {
+                    if (erLhcoreClassChatValidator::hasHtmlBBCode($msg->msg) && !erLhcoreClassRestAPIHandler::hasAccessTo('lhchat','htmlbbcodeenabled')) {
                         $msg->msg = '[html] is disabled for you!';
                         $msg->user_id = -1;
                     }

@@ -64,6 +64,18 @@ class erLhcoreClassChatValidator {
     }
 
     /**
+     * Checks whether text contains [html] or [html_snippet] BBCode tags (case-insensitive).
+     */
+    public static function hasHtmlBBCode($text)
+    {
+        if (!is_string($text) || $text === '' || stripos($text, 'html') === false) {
+            return false;
+        }
+
+        return preg_match('/\[\/?html(?:_snippet)?\]/i', $text) === 1;
+    }
+
+    /**
      * Returns the HTTP referer only when it targets the same host as the current
      * request, otherwise falls back to the application base URL. Prevents open
      * redirects via a manipulated Referer header.
@@ -1068,6 +1080,10 @@ class erLhcoreClassChatValidator {
                     }
                 }
 
+                if (is_string($val)) {
+                    $val = self::stripHtmlBBCode($val);
+                }
+
                 if ($jsVar->var_identifier == 'lhc.nick' && $val != '') {
                     $onlineAttrSystem = $visitor->online_attr_system_array;
                     $onlineAttrSystem['username'] = $val;
@@ -1160,6 +1176,10 @@ class erLhcoreClassChatValidator {
                             }
                         }
 
+                        if (is_string($val)) {
+                            $val = self::stripHtmlBBCode($val);
+                        }
+
                         if (
                             ($jsVar->type != 4 && $chat->{$lhcVar} != $val && $val != '') ||
                             ($jsVar->type == 4 && mb_strtolower($chat->{$lhcVar}) != mb_strtolower($val) && $val != '')
@@ -1197,6 +1217,10 @@ class erLhcoreClassChatValidator {
                             } catch (Exception $e) {
                                 $val = $e->getMessage();
                             }
+                        }
+
+                        if (is_string($val)) {
+                            $val = self::stripHtmlBBCode($val);
                         }
 
                         if ($jsVar->inv == 1) {
@@ -1287,7 +1311,7 @@ class erLhcoreClassChatValidator {
 
                 foreach ($messagesSave as $logMessage) {
                     $msg = new erLhcoreClassModelmsg();
-                    $msg->msg = $logMessage;
+                    $msg->msg = self::stripHtmlBBCode($logMessage);
                     $msg->chat_id = $chat->id;
                     $msg->user_id = -1;
                     $msg->time = time();
