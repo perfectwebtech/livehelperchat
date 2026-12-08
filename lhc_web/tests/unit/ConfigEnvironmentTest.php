@@ -39,6 +39,19 @@ class ConfigEnvironmentTest extends TestCase
         $this->assertSame('u', $conf['settings']['db']['user'], 'unset variables leave the file value alone');
     }
 
+    public function testProxyAndCspVariables()
+    {
+        $conf = erConfigClassLhConfig::applyEnvironmentOverrides($this->fileConf(), array(
+            'LHC_TRUSTED_PROXIES' => '10.0.0.0/8, 192.0.2.7',
+            'LHC_PROXY_HEADER' => 'HTTP_CF_CONNECTING_IP',
+            'LHC_CSP_REPORT_ONLY' => '1',
+        ));
+
+        $this->assertSame(array('10.0.0.0/8', '192.0.2.7'), $conf['settings']['site']['trusted_proxies']);
+        $this->assertSame('HTTP_CF_CONNECTING_IP', $conf['settings']['site']['proxy_header']);
+        $this->assertSame(array('report_only' => true), $conf['settings']['site']['csp']);
+    }
+
     public function testUnknownVariablesAreIgnored()
     {
         $conf = erConfigClassLhConfig::applyEnvironmentOverrides($this->fileConf(), array('LHC_SOMETHING_ELSE' => 'x', 'PATH' => '/bin'));

@@ -94,6 +94,21 @@ class erLhcoreClassModule{
                     header('X-Frame-Options: SAMEORIGIN');
                     // Chat and visitor URLs from the back office must not leak to third-party sites.
                     header('Referrer-Policy: strict-origin-when-cross-origin');
+                    header('X-Content-Type-Options: nosniff');
+
+                    // Content Security Policy (settings: site.csp). The script/style/connect... directives
+                    // apply to permission protected back office views only; widget pages are embedded on
+                    // customer sites and keep frame-ancestors handling of their own.
+                    $csp = self::buildContentSecurityPolicy(
+                        erConfigClassLhConfig::getInstance()->getSetting('site', 'csp', false),
+                        isset($currentUser),
+                        isset($Params['module']['csp']) && is_array($Params['module']['csp']) ? $Params['module']['csp'] : array(),
+                        erLhcoreClassDesign::baseurl('audit/logjserror')
+                    );
+                    header('Content-Security-Policy: ' . $csp['enforce']);
+                    if ($csp['report_only'] !== '') {
+                        header('Content-Security-Policy-Report-Only: ' . $csp['report_only']);
+                    }
                 }
 
                 // Opt-in HSTS (settings: hsts_max_age / LHC_HSTS_MAX_AGE), only on HTTPS responses.
@@ -713,6 +728,68 @@ class erLhcoreClassModule{
     public static $dateFormat = NULL;
     public static $dateHourFormat = NULL;
     public static $dateDateHourFormat = NULL;
+
+    /**
+     * Default Content Security Policy directives (site.csp setting key => directive, default value).
+     * Inline scripts and eval are still used heavily by the back office, so they stay allowed.
+     */
+    public static $cspDefaultDirectives = array(
+        'script_src' => array('directive' => 'script-src', 'default' => "'self' 'unsafe-inline' 'unsafe-eval' https://maps.googleapis.com"),
+        'style_src' => array('directive' => 'style-src', 'default' => "'self' 'unsafe-inline' https://fonts.googleapis.com"),
+        'connect_src' => array('directive' => 'connect-src', 'default' => "'self' https://maps.googleapis.com"),
+        'worker_src' => array('directive' => 'worker-src', 'default' => "'self' blob:"),
+        'object_src' => array('directive' => 'object-src', 'default' => "'none'"),
+        'base_uri' => array('directive' => 'base-uri', 'default' => "'self'"),
+        'form_action' => array('directive' => 'form-action', 'default' => "'self'"),
+    );
+
+    /**
+     * Builds the Content-Security-Policy header values.
+     *
+     * @param mixed  $cspSettings      site.csp setting (array, or false when absent: defaults apply)
+     * @param bool   $permissionView   whether the view is a permission protected back office view
+     * @param array  $moduleCsp        per view additions from module.php ('csp' => array('connect_src' => '...'))
+     * @param string $reportUri        where browsers report violations
+     * @return array{enforce: string, report_only: string}
+     */
+    public static function buildContentSecurityPolicy($cspSettings, $permissionView, array $moduleCsp = array(), $reportUri = '')
+    {
+        $clean = function ($value) {
+            return trim(str_replace(array("\r", "\n", ';', ','), ' ', (string)$value));
+        };
+
+        $enforce = array("frame-ancestors 'self'");
+        $reportOnly = array();
+
+        $cspConfig = is_array($cspSettings) ? $cspSettings : array();
+        $enabled = !isset($cspConfig['enabled']) || !empty($cspConfig['enabled']);
+
+        if ($permissionView === true && $enabled === true) {
+            $directives = array();
+            foreach (self::$cspDefaultDirectives as $cspKey => $cspDef) {
+                $cspValue = isset($cspConfig[$cspKey]) ? $clean($cspConfig[$cspKey]) : $cspDef['default'];
+                if ($cspValue === '') {
+                    continue;
+                }
+                if (isset($moduleCsp[$cspKey]) && ($moduleValue = $clean($moduleCsp[$cspKey])) !== '') {
+                    $cspValue .= ' ' . $moduleValue;
+                }
+                $directives[] = $cspDef['directive'] . ' ' . preg_replace('/\s+/', ' ', $cspValue);
+            }
+
+            if ((!isset($cspConfig['log_violations']) || !empty($cspConfig['log_violations'])) && $reportUri !== '') {
+                $directives[] = 'report-uri ' . $clean($reportUri);
+            }
+
+            if (!empty($cspConfig['report_only'])) {
+                $reportOnly = $directives;
+            } else {
+                $enforce = array_merge($enforce, $directives);
+            }
+        }
+
+        return array('enforce' => implode('; ', $enforce), 'report_only' => implode('; ', $reportOnly));
+    }
 }
 
 ?>

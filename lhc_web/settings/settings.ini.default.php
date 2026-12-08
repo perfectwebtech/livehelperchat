@@ -26,6 +26,20 @@ return array (
                     'health_token' => '', // optional: /index.php/system/health?token=... returns per-check details without a login
                     'metrics_token' => '', // enables /index.php/system/metrics (Prometheus); send as "Authorization: Bearer <token>"
                     'hsts_max_age' => 0, // seconds; > 0 sends Strict-Transport-Security on HTTPS responses
+                    // Content-Security-Policy for permission protected back office views. Set report_only to
+                    // true to only report violations (audit log, category "csp"); an empty value drops a directive.
+                    'csp' => array(
+                        'enabled' => true,
+                        'report_only' => false,
+                        'log_violations' => true,
+                        'script_src' => "'self' 'unsafe-inline' 'unsafe-eval' https://maps.googleapis.com",
+                        'style_src' => "'self' 'unsafe-inline' https://fonts.googleapis.com",
+                        'connect_src' => "'self' https://maps.googleapis.com",
+                        'worker_src' => "'self' blob:",
+                        'object_src' => "'none'",
+                        'base_uri' => "'self'",
+                        'form_action' => "'self'",
+                    ),
                     'time_zone' => '',
                     'date_format' => 'Y-m-d',
                     'date_hour_format' => 'H:i:s',

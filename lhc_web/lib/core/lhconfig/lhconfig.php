@@ -26,6 +26,7 @@ class erConfigClassLhConfig
         'LHC_PROXY_MODE' => array('site', 'proxy_mode', 'bool'),
         'LHC_TRUSTED_PROXIES' => array('site', 'trusted_proxies', 'list'),
         'LHC_PROXY_HEADER' => array('site', 'proxy_header', 'string'),
+        'LHC_CSP_REPORT_ONLY' => array('site', 'csp.report_only', 'bool'),
         'LHC_DEBUG_OUTPUT' => array('site', 'debug_output', 'bool'),
         'LHC_TRUSTED_HOST_PATTERNS' => array('site', 'trusted_host_patterns', 'list'),
         'LHC_REDIS_HOST' => array('redis', 'server.host', 'string'),
