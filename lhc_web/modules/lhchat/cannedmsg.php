@@ -119,6 +119,11 @@ if ($tab == 'cannedmsg') {
         $tpl->set('update_records',erLhcoreClassModelCannedMsg::getCount(array_merge_recursive($filterParams['filter'],array('offset' => 0, 'limit' => false, 'sort' => 'id ASC'),$departmentParams)));
 
         if (ezcInputForm::hasPostData()) {
+            $csrfToken = $_SERVER['HTTP_X_CSRFTOKEN'] ?? ($_POST['csfr_token'] ?? '');
+            if ($csrfToken === '' || !$currentUser->validateCSFRToken($csrfToken)) {
+                http_response_code(403);
+                die('Invalid CSRF Token');
+            }
             if ((isset($_POST['disable_canned']) && $_POST['disable_canned'] == 'on') ||
                 (isset($_POST['enable_canned']) && $_POST['enable_canned'] == 'on')
             ) {

@@ -5,6 +5,7 @@
 <?php endif; ?>
 
 <form action="<?php echo erLhcoreClassDesign::baseurl('genericbot/newtritem')?><?php if (isset($group_id) && $group_id > 0) : ?>/(group_id)/<?php echo $group_id?><?php endif; ?>" method="post">
+    <?php include(erLhcoreClassDesign::designtpl('lhkernel/csfr_token.tpl.php'));?>
 
     <?php include(erLhcoreClassDesign::designtpl('lhgenericbot/form_translation_item.tpl.php'));?>
 

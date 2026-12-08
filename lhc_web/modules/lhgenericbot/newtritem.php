@@ -13,6 +13,11 @@ $botTranslationItem->group_id = (int)$Params['user_parameters_unordered']['group
 
 if (isset($_POST['Save_bot']) || isset($_POST['Update_bot']))
 {
+    if (!isset($_POST['csfr_token']) || !$currentUser->validateCSFRToken($_POST['csfr_token'])) {
+        erLhcoreClassModule::redirect('genericbot/listtranslationsitems','/(group_id)/' . $botTranslationItem->group_id);
+        exit;
+    }
+
 
     $Errors = erLhcoreClassGenericBot::validateBotTranslationItem($botTranslationItem);
 

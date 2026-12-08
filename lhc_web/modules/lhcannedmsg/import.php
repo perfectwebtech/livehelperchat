@@ -11,6 +11,12 @@ if (isset($_POST['remove_old']) && $_POST['remove_old'] == true) {
 
 if (isset($_POST['UploadFileAction'])) {
 
+    if (!isset($_POST['csfr_token']) || !$currentUser->validateCSFRToken($_POST['csfr_token'])) {
+        erLhcoreClassModule::redirect('cannedmsg/import');
+        exit;
+    }
+
+
     if (erLhcoreClassSearchHandler::isFile('files',array('csv'))) {
 
         $dir = 'var/tmpfiles/';

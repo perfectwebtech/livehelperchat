@@ -49,7 +49,7 @@ $ViewList['subjectwidget'] = array(
 
 $ViewList['loadoperatorjs'] = array(
     'params' => array(),
-    'uparams' => array('type','id'),
+    'uparams' => array('type','id','csfr'),
     'functions' => array( 'use' ),
 );
 
@@ -220,7 +220,7 @@ $ViewList['transferchat'] = array(
 
 $ViewList['accepttransfer'] = array(
     'params' => array('transfer_id'),
-    'uparams' => array('postaction','mode'),
+    'uparams' => array('postaction','mode','csfr'),
     'functions' => array( 'use' )
 );
 
