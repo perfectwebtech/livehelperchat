@@ -32,6 +32,38 @@ class erLhcoreClassChatValidator {
     }
 
     /**
+     * Strips system/operator-only [html] and [html_snippet] BBCode blocks and tags
+     * from visitor-supplied text. Loops until stable so nested or split tags cannot
+     * survive or reassemble across fields.
+     */
+    public static function stripHtmlBBCode($text)
+    {
+        if (!is_string($text) || $text === '' || stripos($text, 'html') === false) {
+            return $text;
+        }
+
+        do {
+            $previous = $text;
+            do {
+                $beforeBlock = $text;
+                $replaced = preg_replace(
+                    array('/\[html\](.*?)\[\/html\]/ims', '/\[html_snippet\](.*?)\[\/html_snippet\]/ims'),
+                    '',
+                    $text
+                );
+                if ($replaced === null) {
+                    break;
+                }
+                $text = $replaced;
+            } while ($text !== $beforeBlock);
+
+            $text = str_ireplace(array('[html]', '[/html]', '[html_snippet]', '[/html_snippet]'), '', $text);
+        } while ($text !== $previous);
+
+        return $text;
+    }
+
+    /**
      * Returns the HTTP referer only when it targets the same host as the current
      * request, otherwise falls back to the application base URL. Prevents open
      * redirects via a manipulated Referer header.
@@ -364,9 +396,10 @@ class erLhcoreClassChatValidator {
         }
 
         if (isset($validationFields['Username'])) {
+            $usernameValue = $form->hasValidData( 'Username' ) ? self::stripHtmlBBCode($form->Username) : '';
             if (
-                ((!$form->hasValidData( 'Username' ) || $form->Username == '') && ($start_data_fields['name_require_option'] == 'required' && !isset($additionalParams['offline']))) ||
-                ((!$form->hasValidData( 'Username' ) || $form->Username == '') && isset($additionalParams['offline']) && isset($start_data_fields['offline_name_require_option']) && $start_data_fields['offline_name_require_option'] == 'required' )
+                ((!$form->hasValidData( 'Username' ) || $usernameValue == '') && ($start_data_fields['name_require_option'] == 'required' && !isset($additionalParams['offline']))) ||
+                ((!$form->hasValidData( 'Username' ) || $usernameValue == '') && isset($additionalParams['offline']) && isset($start_data_fields['offline_name_require_option']) && $start_data_fields['offline_name_require_option'] == 'required' )
             )
             {
                 if (!($inputForm->only_bot_online == 1 && isset($start_data_fields['name_hidden_bot']) && $start_data_fields['name_hidden_bot'] == true) && !isset($additionalParams['ignore_required'])) {
@@ -374,7 +407,7 @@ class erLhcoreClassChatValidator {
                 }
 
             } elseif ($form->hasValidData( 'Username' )) {
-                $chat->nick = $inputForm->username = $form->Username;
+                $chat->nick = $inputForm->username = $usernameValue;
             }
 
             if ($form->hasValidData( 'Username' ) && $form->Username != '' && mb_strlen($form->Username) > 100 && !isset($additionalParams['ignore_required']))
@@ -403,13 +436,13 @@ class erLhcoreClassChatValidator {
         
         // Validate question
         if (isset($validationFields['Question'])) {
-
-            if ( !$form->hasValidData('keyUpStarted') && (!$form->hasValidData( 'Question' ) || (trim($form->Question) == '' && (($start_data_fields['message_require_option'] == 'required' && !isset($additionalParams['offline'])) || (isset($additionalParams['offline']) && isset($start_data_fields['offline_message_require_option']) && $start_data_fields['offline_message_require_option'] == 'required'))))) {
+            $questionValue = $form->hasValidData( 'Question' ) ? self::stripHtmlBBCode($form->Question) : '';
+            if ( !$form->hasValidData('keyUpStarted') && (!$form->hasValidData( 'Question' ) || (trim($questionValue) == '' && (($start_data_fields['message_require_option'] == 'required' && !isset($additionalParams['offline'])) || (isset($additionalParams['offline']) && isset($start_data_fields['offline_message_require_option']) && $start_data_fields['offline_message_require_option'] == 'required'))))) {
                 if (!($inputForm->only_bot_online == 1 && isset($start_data_fields['message_hidden_bot']) && $start_data_fields['message_hidden_bot'] == true) && !isset($additionalParams['ignore_required'])) {
                     $Errors['question'] = erTranslationClassLhTranslation::getInstance()->getTranslation('chat/startchat','Please enter your message');
                 }
             } elseif ($form->hasValidData( 'Question' )) {
-                $inputForm->question = trim($form->Question);
+                $inputForm->question = trim($questionValue);
             }
 
             if ($form->hasValidData( 'Question' ) && trim($form->Question) != '' && mb_strlen($form->Question) > (int)erLhcoreClassModelChatConfig::fetch('max_message_length')->current_value && !isset($additionalParams['ignore_required']))
@@ -429,12 +462,13 @@ class erLhcoreClassChatValidator {
         
         // Validate phone
         if (isset($validationFields['Phone'])) {
-            if (((!$form->hasValidData( 'Phone' ) || $form->Phone == '' || mb_strlen($form->Phone) < erLhcoreClassModelChatConfig::fetch('min_phone_length')->current_value) && ( ($start_data_fields['phone_require_option'] == 'required' && !isset($additionalParams['offline'])) || (isset($additionalParams['offline']) && isset($start_data_fields['offline_phone_require_option']) && $start_data_fields['offline_phone_require_option'] == 'required')))) {
+            $phoneValue = $form->hasValidData( 'Phone' ) ? self::stripHtmlBBCode($form->Phone) : '';
+            if (((!$form->hasValidData( 'Phone' ) || $phoneValue == '' || mb_strlen($phoneValue) < erLhcoreClassModelChatConfig::fetch('min_phone_length')->current_value) && ( ($start_data_fields['phone_require_option'] == 'required' && !isset($additionalParams['offline'])) || (isset($additionalParams['offline']) && isset($start_data_fields['offline_phone_require_option']) && $start_data_fields['offline_phone_require_option'] == 'required')))) {
                 if (!($inputForm->only_bot_online == 1 && isset($start_data_fields['phone_hidden_bot']) && $start_data_fields['phone_hidden_bot'] == true) && !isset($additionalParams['ignore_required'])) {
                     $Errors['phone'] = erTranslationClassLhTranslation::getInstance()->getTranslation('chat/startchat','Please enter your phone');
                 }
             } elseif ($form->hasValidData( 'Phone' )) {
-                $chat->phone = $inputForm->phone = $form->Phone;
+                $chat->phone = $inputForm->phone = $phoneValue;
             }
 
             if ($form->hasValidData( 'Phone' ) && $form->Phone != '' && mb_strlen($form->Phone) > 100 && !isset($additionalParams['ignore_required']))
@@ -866,6 +900,10 @@ class erLhcoreClassChatValidator {
                             $chat->chat_variables = json_encode($chatVariables);
                         }
 
+                        if (is_string($val)) {
+                            $val = self::stripHtmlBBCode($val);
+                        }
+
                         if ($chat->{$lhcVar} != $val && $val != '') {
                             $chat->{$lhcVar} = $val;
                         }
@@ -928,6 +966,15 @@ class erLhcoreClassChatValidator {
         }
 
         if (!empty($stringParts)) {
+            foreach ($stringParts as &$stringPart) {
+                if (isset($stringPart['key']) && is_string($stringPart['key'])) {
+                    $stringPart['key'] = self::stripHtmlBBCode($stringPart['key']);
+                }
+                if (isset($stringPart['value']) && is_string($stringPart['value'])) {
+                    $stringPart['value'] = self::stripHtmlBBCode($stringPart['value']);
+                }
+            }
+            unset($stringPart);
             $chat->additional_data = json_encode($stringParts);
             $chat->additional_data_array = $stringParts;
         }
@@ -1930,7 +1977,7 @@ class erLhcoreClassChatValidator {
             if ( $params['question'] != '' ) {
                 // Store question as message
                 $msg = new erLhcoreClassModelmsg();
-                $msg->msg = trim($params['question']);
+                $msg->msg = trim(self::stripHtmlBBCode($params['question']));
                 $msg->chat_id = $params['chat']->id;
                 $msg->user_id = 0;
                 $msg->time = time();

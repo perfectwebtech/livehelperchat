@@ -32,7 +32,7 @@ if ($form->hasValidData( 'msg' ) && trim($form->msg) != '' && trim(str_replace('
 	    {
 
 	        // [html] and [html_snippet] are system/operator bbcodes and must never be accepted from a visitor
-	        $msgText = preg_replace(array('/\[html\](.*?)\[\/html\]/ms','/\[html_snippet\](.*?)\[\/html_snippet\]/is'),'',$form->msg);
+	        $msgText = erLhcoreClassChatValidator::stripHtmlBBCode($form->msg);
 
 	        $messagesToStore = explode('[[msgitm]]', trim($msgText));
 	        
