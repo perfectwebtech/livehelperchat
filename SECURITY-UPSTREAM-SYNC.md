@@ -97,7 +97,11 @@ The vulnerable code is in modules or features this fork does not have: mail conv
 - 1b850c377 (`restapi/ip` endpoint), 88000161c (removal of co-browsing, chatbox, FAQ, questionary and browse offer modules), 075192303, ff351a546 (Jitsi) and the compiled Svelte/voice call bundles: features or refactors. The fork keeps those modules; co-browsing got 6aa0bfc72.
 - 7b02ec909 for `chat/adminchat`, `chat/setsubstatus` and the Agora voice call endpoint `voicevideo/joinop`: protected differently. Upstream makes its rebuilt JavaScript send the CSRF token on these GET requests; the fork's compiled bundles do not, so the endpoints refuse cross-site requests using Fetch Metadata (`Sec-Fetch-Site`, falling back to the Origin and Referer hosts; `erLhcoreClassUserUtils::denyCrossSiteRequest()`). Voice call actions also need write access to the chat.
 
-Found while porting and not covered here: upstream 6c3231e70 and cd2004d63 (March 2026: MIME type checks on upload and download) were not part of the first sync. The fork now serves non-image files as attachments with nosniff (1f60fcc6c port), but uploads are still not checked against their content type.
+Missed in the first sync and ported afterwards: upstream 6c3231e70 and cd2004d63 (March 2026).
+- Uploads (visitor, operator, REST API and messaging channels) are checked by their content with `finfo`. The stored type is the detected one, never the uploader's Content-Type. Image extensions must contain that image. Pages, scripts and programs (HTML, PHP, JavaScript, executables) are only accepted under their own extension, and only if the administrator allows it.
+- Upstream compares against a fixed extension map, which would refuse `.docx`/`.xlsx` and other formats the map does not list; the fork's check does not.
+- The download-side check of cd2004d63 is covered by the 1f60fcc6c port: only images are shown inline, always with `nosniff`.
+- Stored settings, chat variables, start-chat settings, event tracking data and department notification options are unserialised without objects (`allowed_classes => false`).
 
 ## Changes admins and integrators will notice
 

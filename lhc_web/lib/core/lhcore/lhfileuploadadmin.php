@@ -74,6 +74,14 @@ class erLhcoreClassFileUploadAdmin extends erLhcoreClassFileUpload
             }
             $fileUpload->extension = substr(preg_replace('/[^a-zA-Z0-9]/', '', (string)$fileUpload->extension), 0, 10);
 
+            // Store the type detected from the content, never the uploader's claim.
+            try {
+                $fileUpload->type = self::verifyContentType($fileUpload->file_path_server, $fileUpload->extension);
+            } catch (Exception $e) {
+                @unlink($fileUpload->file_path_server);
+                throw $e;
+            }
+
             if ($fileUpload->extension == 'svg') {
                 self::cleanSVG($fileUpload->file_path_server);
                 $file->size = $fileUpload->size = filesize($fileUpload->file_path_server);

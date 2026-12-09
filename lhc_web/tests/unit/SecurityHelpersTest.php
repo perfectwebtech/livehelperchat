@@ -85,4 +85,46 @@ class SecurityHelpersTest extends TestCase
         // API clients and curl send none of these
         $this->assertFalse(erLhcoreClassUserUtils::isCrossSiteRequest($host));
     }
+
+    public function testUploadContentMustFitItsExtension()
+    {
+        // images are shown inline: the content must be that image
+        $this->assertTrue(erLhcoreClassFileUpload::contentMatchesExtension('image/png', 'png'));
+        $this->assertTrue(erLhcoreClassFileUpload::contentMatchesExtension('image/jpg', 'jpeg'));
+        $this->assertFalse(erLhcoreClassFileUpload::contentMatchesExtension('text/html', 'png'), 'HTML disguised as an image');
+        $this->assertFalse(erLhcoreClassFileUpload::contentMatchesExtension('image/gif', 'png'));
+        // active content only under its own extension
+        $this->assertFalse(erLhcoreClassFileUpload::contentMatchesExtension('text/html', 'pdf'));
+        $this->assertFalse(erLhcoreClassFileUpload::contentMatchesExtension('application/x-php', 'txt'));
+        $this->assertFalse(erLhcoreClassFileUpload::contentMatchesExtension('application/x-dosexec', 'doc'));
+        $this->assertTrue(erLhcoreClassFileUpload::contentMatchesExtension('text/html', 'html'), 'allowed only if the admin allows .html at all');
+        // formats the fixed upstream map does not list keep working
+        $this->assertTrue(erLhcoreClassFileUpload::contentMatchesExtension('application/zip', 'docx'));
+        $this->assertTrue(erLhcoreClassFileUpload::contentMatchesExtension('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'xlsx'));
+        $this->assertTrue(erLhcoreClassFileUpload::contentMatchesExtension('text/plain', 'csv'));
+    }
+
+    public function testUploadContentDetectionOnRealFiles()
+    {
+        if (!function_exists('finfo_open')) {
+            $this->markTestSkipped('fileinfo extension missing');
+        }
+        $dir = sys_get_temp_dir() . '/lhc-upload-test-' . getmypid();
+        @mkdir($dir);
+        $png = $dir . '/a.png';
+        file_put_contents($png, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='));
+        $fake = $dir . '/b.png';
+        file_put_contents($fake, "<html><body><script>alert(1)</script></body></html>");
+
+        $this->assertSame('image/png', erLhcoreClassFileUpload::verifyContentType($png, 'png'));
+        try {
+            erLhcoreClassFileUpload::verifyContentType($fake, 'png');
+            $this->fail('HTML uploaded as .png must be refused');
+        } catch (Exception $e) {
+            $this->assertStringContainsString('does not match', $e->getMessage());
+        }
+        $this->assertSame('text/html', erLhcoreClassFileUpload::verifyContentTypeSafe($fake));
+
+        @unlink($png); @unlink($fake); @rmdir($dir);
+    }
 }

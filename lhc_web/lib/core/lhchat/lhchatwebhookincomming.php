@@ -1367,13 +1367,21 @@ class erLhcoreClassChatWebhookIncoming {
             file_put_contents($path . $fileUpload->name, $mediaContent);
             chmod($path . $fileUpload->name, 0644);
 
-            if (!is_array($url) || !isset($url['mime'])) {
-                $mimeType = erLhcoreClassThemeValidator::get_mime($path . $fileUpload->name);
-            } else {
+            // The type comes from the content; a type named in the payload is only a fallback.
+            $mimeType = erLhcoreClassFileUpload::verifyContentTypeSafe($path . $fileUpload->name);
+            if ($mimeType === false && is_array($url) && isset($url['mime']) && is_string($url['mime']) && !isset(erLhcoreClassFileUpload::$activeContentTypes[strtolower($url['mime'])])) {
                 $mimeType = $url['mime'];
             }
+            if ($mimeType === false) {
+                $mimeType = erLhcoreClassThemeValidator::get_mime($path . $fileUpload->name);
+            }
+            if (is_string($mimeType) && isset(erLhcoreClassFileUpload::$activeContentTypes[strtolower($mimeType)])) {
+                // Never keep a page or program from a messaging channel under a type a browser would run
+                $mimeType = 'application/octet-stream';
+                $fileUpload->extension = 'bin';
+            }
 
-            if ($mimeType !== false) {
+            if ($mimeType !== false && $mimeType !== 'application/octet-stream') {
                 $extension = self::getExtensionByMime($mimeType);
                 if ($extension !== false) {
                     $fileUpload->extension = $extension;
