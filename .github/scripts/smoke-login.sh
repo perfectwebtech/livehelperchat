@@ -199,6 +199,9 @@ AI_TEST_PAGE=$(curl -s -b "$JAR" -X POST "${AI_FORM[@]}" --data-urlencode "TestA
 grep -q 'Connection works' <<< "$AI_TEST_PAGE" || fail "AI connection test failed: $(sed 's/<[^>]*>/ /g' <<< "$AI_TEST_PAGE" | tr -s ' \n' ' ' | grep -oiE '(alert|error|failed|permission|login)[^.]{0,200}' | head -3 | tr '\n' ' ')"
 OUT=$(curl -s -b "$JAR" -X POST "${AI_FORM[@]}" --data-urlencode "StoreAiSettings=1" "$BASE_URL/index.php/site_admin/ai/configuration"); grep -q 'Settings updated' <<< "$OUT" || fail "AI settings were not saved"
 OUT=$(mysql "${mysql_args[@]}" -N -e "SELECT value FROM lh_chat_config WHERE identifier='ai_assistant'"); grep -q 'ci-model' <<< "$OUT" || fail "saved AI settings not found"
+# opening a chat accepts it, so another site must not be able to trigger it
+[ "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -H 'Sec-Fetch-Site: cross-site' "$BASE_URL/index.php/site_admin/chat/adminchat/$AI_ID")" = "403" ] || fail "cross-site chat/adminchat request was not refused"
+[ "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -H 'Origin: https://evil.example' "$BASE_URL/index.php/site_admin/chat/adminchat/$AI_ID")" = "403" ] || fail "chat/adminchat from a foreign Origin was not refused"
 # opening the chat as an operator shows the suggestion button (done last: it may assign the chat)
 OUT=$(curl -s -b "$JAR" "$BASE_URL/index.php/site_admin/chat/adminchat/$AI_ID"); grep -q "chat-ai-suggest-$AI_ID" <<< "$OUT" || fail "suggestion button missing from the operator chat window"
 mysql "${mysql_args[@]}" -e "DELETE FROM lh_chat_config WHERE identifier='ai_assistant'"

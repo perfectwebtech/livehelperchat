@@ -2,10 +2,18 @@
 
 header('Content-Type: application/json');
 
+$voiceAction = isset($Params['user_parameters_unordered']['action']) ? (string)$Params['user_parameters_unordered']['action'] : '';
+
+// Actions change the call and post messages: same-site requests only. The
+// compiled voice bundle cannot send the CSRF token, so Fetch Metadata is used.
+if ($voiceAction !== '') {
+    erLhcoreClassUserUtils::denyCrossSiteRequest();
+}
+
 if (is_numeric($Params['user_parameters']['id']))
 {
     $chat = erLhcoreClassModelChat::fetch($Params['user_parameters']['id']);
-    if ( erLhcoreClassChat::hasAccessToRead($chat) )
+    if ( erLhcoreClassChat::hasAccessToRead($chat) && ($voiceAction === '' || erLhcoreClassChat::hasAccessToWrite($chat)) )
     {
         $vvcall = erLhcoreClassModelChatVoiceVideo::getInstance($chat->id);
 

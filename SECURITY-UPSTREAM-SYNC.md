@@ -95,7 +95,7 @@ The vulnerable code is in modules or features this fork does not have: mail conv
 - 93b3e78e1, and the mail parts of 2d246ec73, 1f60fcc6c, 7b02ec909 and 0ea855024: mail conversations are not in this fork.
 - 6ae64ca04: only the 5.03 version bump; its hardening is in the commits above.
 - 1b850c377 (`restapi/ip` endpoint), 88000161c (removal of co-browsing, chatbox, FAQ, questionary and browse offer modules), 075192303, ff351a546 (Jitsi) and the compiled Svelte/voice call bundles: features or refactors. The fork keeps those modules; co-browsing got 6aa0bfc72.
-- 7b02ec909 for `chat/adminchat`, `chat/setsubstatus` and the Agora voice call endpoints: not ported, see that commit.
+- 7b02ec909 for `chat/adminchat`, `chat/setsubstatus` and the Agora voice call endpoint `voicevideo/joinop`: protected differently. Upstream makes its rebuilt JavaScript send the CSRF token on these GET requests; the fork's compiled bundles do not, so the endpoints refuse cross-site requests using Fetch Metadata (`Sec-Fetch-Site`, falling back to the Origin and Referer hosts; `erLhcoreClassUserUtils::denyCrossSiteRequest()`). Voice call actions also need write access to the chat.
 
 Found while porting and not covered here: upstream 6c3231e70 and cd2004d63 (March 2026: MIME type checks on upload and download) were not part of the first sync. The fork now serves non-image files as attachments with nosniff (1f60fcc6c port), but uploads are still not checked against their content type.
 

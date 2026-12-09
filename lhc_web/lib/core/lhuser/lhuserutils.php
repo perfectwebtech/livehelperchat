@@ -55,6 +55,50 @@ class erLhcoreClassUserUtils
     }
 
     /**
+     * CSRF protection for back-office endpoints that change state on GET or are
+     * called by compiled bundles which do not send the CSRF token.
+     *
+     * Browsers send Fetch Metadata (Sec-Fetch-Site) on every request: anything
+     * other than same-origin (or "none", a URL the operator opened directly) is
+     * cross-site. Older browsers fall back to the Origin and Referer hosts.
+     * Requests without any of these headers (API clients, curl) carry no
+     * browser cookies by accident and are allowed.
+     */
+    public static function isCrossSiteRequest(array $server = null)
+    {
+        $server = $server === null ? $_SERVER : $server;
+
+        if (isset($server['HTTP_SEC_FETCH_SITE']) && $server['HTTP_SEC_FETCH_SITE'] !== '') {
+            return !in_array(strtolower((string)$server['HTTP_SEC_FETCH_SITE']), array('same-origin', 'none'), true);
+        }
+
+        $ownHost = strtolower(preg_replace('/:\d+$/', '', (string)(isset($server['HTTP_HOST']) ? $server['HTTP_HOST'] : '')));
+
+        foreach (array('HTTP_ORIGIN', 'HTTP_REFERER') as $header) {
+            if (!empty($server[$header]) && $server[$header] !== 'null') {
+                $host = parse_url((string)$server[$header], PHP_URL_HOST);
+                return !is_string($host) || $ownHost === '' || strtolower($host) !== $ownHost;
+            }
+        }
+
+        // An opaque origin ("null", sandboxed frames and some redirects) is never ours.
+        return isset($server['HTTP_ORIGIN']) && $server['HTTP_ORIGIN'] === 'null';
+    }
+
+    /**
+     * Stops the request with 403 when it comes from another site.
+     */
+    public static function denyCrossSiteRequest()
+    {
+        if (self::isCrossSiteRequest()) {
+            http_response_code(403);
+            header('Content-Type: text/plain; charset=utf-8');
+            echo 'Cross-site request refused';
+            exit;
+        }
+    }
+
+    /**
      * Marks an autologin link nonce as used. Returns false when the nonce was
      * already consumed, so a leaked link (logs, history, Referer) cannot be
      * replayed until it expires. Used nonces are kept until the link's own

@@ -64,4 +64,25 @@ class SecurityHelpersTest extends TestCase
         $this->assertSame(1, substr_count($custom['enforce'], 'script-src \'self\''));
         $this->assertStringNotContainsString('form-action', $custom['enforce']);
     }
+
+    public function testCrossSiteRequestDetection()
+    {
+        $host = array('HTTP_HOST' => 'chat.example.com');
+
+        // Fetch Metadata
+        $this->assertFalse(erLhcoreClassUserUtils::isCrossSiteRequest($host + array('HTTP_SEC_FETCH_SITE' => 'same-origin')));
+        $this->assertFalse(erLhcoreClassUserUtils::isCrossSiteRequest($host + array('HTTP_SEC_FETCH_SITE' => 'none')), 'URL opened by the operator');
+        $this->assertTrue(erLhcoreClassUserUtils::isCrossSiteRequest($host + array('HTTP_SEC_FETCH_SITE' => 'cross-site')));
+        $this->assertTrue(erLhcoreClassUserUtils::isCrossSiteRequest($host + array('HTTP_SEC_FETCH_SITE' => 'same-site')), 'a sibling subdomain is another origin');
+
+        // Older browsers: Origin, then Referer
+        $this->assertFalse(erLhcoreClassUserUtils::isCrossSiteRequest(array('HTTP_HOST' => 'chat.example.com:8443', 'HTTP_ORIGIN' => 'https://chat.example.com:8443')));
+        $this->assertTrue(erLhcoreClassUserUtils::isCrossSiteRequest($host + array('HTTP_ORIGIN' => 'https://evil.example')));
+        $this->assertTrue(erLhcoreClassUserUtils::isCrossSiteRequest($host + array('HTTP_ORIGIN' => 'null')));
+        $this->assertFalse(erLhcoreClassUserUtils::isCrossSiteRequest($host + array('HTTP_REFERER' => 'https://chat.example.com/site_admin/')));
+        $this->assertTrue(erLhcoreClassUserUtils::isCrossSiteRequest($host + array('HTTP_REFERER' => 'https://chat.example.com.evil.example/')));
+
+        // API clients and curl send none of these
+        $this->assertFalse(erLhcoreClassUserUtils::isCrossSiteRequest($host));
+    }
 }
