@@ -153,6 +153,9 @@ jobs:
       - name: Login page, brute-force throttle, health probe and successful login
         working-directory: lhc_web
         run: bash ../.github/scripts/smoke-login.sh http://127.0.0.1:8080 admin 'CiSmokeTest!123'
+      - name: Back office in a real browser under the Content Security Policy
+        working-directory: lhc_web
+        run: bash ../.github/scripts/browser-check.sh admin 'CiSmokeTest!123'
       - name: Single sign-on against a real identity provider (Keycloak)
         working-directory: lhc_web
         run: bash ../.github/scripts/sso-keycloak.sh
