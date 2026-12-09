@@ -6,13 +6,17 @@ try {
 	$file = erLhcoreClassModelChatFile::fetch((int)$Params['user_parameters']['file_id']);
 	$hash = $Params['user_parameters']['hash'];
 
-	if ( $hash == $file->security_hash ) {
+	if ($file instanceof erLhcoreClassModelChatFile && is_string($hash) && $hash !== '' && is_string($file->security_hash) && $file->security_hash !== '' && hash_equals($file->security_hash, $hash)) {
 
         if (!(isset($_GET['modal']) && $_GET['modal'] === 'true')) {
             header('Content-type: '.$file->type);
+            header('X-Content-Type-Options: nosniff');
 
-            if (!isset($Params['user_parameters_unordered']['inline']) || $Params['user_parameters_unordered']['inline'] != 'true') {
-                header('Content-Disposition: attachment; filename="'.$file->id.'-'.$file->chat_id.'.'.$file->extension.'"');
+            // Only images are shown inline; anything else (HTML, SVG, PDF...) is always a download
+            if (!isset($Params['user_parameters_unordered']['inline']) || $Params['user_parameters_unordered']['inline'] != 'true' || !in_array($file->type, array('image/png','image/bmp','image/gif','image/jpeg','image/webp','image/heic'), true)) {
+                $safeExtension = preg_replace('/[^a-zA-Z0-9]/', '', (string)$file->extension);
+                header('Content-Disposition: attachment; filename="'.$file->id.'-'.$file->chat_id.'.'.$safeExtension.'"');
+                header('Referrer-Policy: no-referrer');
             }
         }
 

@@ -20,7 +20,7 @@ if (trim($form->msg) != '' && $form->hasValidData('msgid'))
 	try {
 		$Chat = erLhcoreClassChat::getSession()->load( 'erLhcoreClassModelChat', $Params['user_parameters']['chat_id']);
 		
-	    if ( erLhcoreClassChat::hasAccessToRead($Chat) )
+	    if ( erLhcoreClassChat::hasAccessToRead($Chat) && erLhcoreClassChat::hasAccessToWrite($Chat) )
 	    {
 	        $currentUser = erLhcoreClassUser::instance();
 	
@@ -40,6 +40,12 @@ if (trim($form->msg) != '' && $form->hasValidData('msgid'))
             ) {
                 $originalMessage = $msg->msg;
 		        $msg->msg = trim($form->msg);
+
+                if (erLhcoreClassChatValidator::hasHtmlBBCode($msg->msg) && !$currentUser->hasAccessTo('lhchat','htmlbbcodeenabled')) {
+                    $db->rollback();
+                    echo erLhcoreClassChat::safe_json_encode(array('error' => 't', 'result' => '[html] is disabled for you!'));
+                    exit;
+                }
 
                 $contentChanged = $msg->msg !== $originalMessage;
 

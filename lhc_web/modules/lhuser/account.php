@@ -155,6 +155,8 @@ if (isset($_POST['Update'])) {
 		exit;
 	}
 	
+	$passwordHashBefore = $UserData->password;
+
 	$Errors = erLhcoreClassUserValidator::validateAccount($UserData);
 
     if (erLhcoreClassUser::instance()->hasAccessTo('lhuser','changephoto')) {
@@ -172,6 +174,13 @@ if (isset($_POST['Update'])) {
     if (count($Errors) == 0) {
     	
         $UserData->updateThis();
+
+        // Password rotation has to rotate the REST API tokens as well
+        if ($passwordHashBefore !== $UserData->password) {
+            erLhcoreClassModelUserSession::revokeForUser($UserData->id);
+        }
+
+        $currentUser->refreshSessionPasswordHash($UserData);
 
         erLhcoreClassUserDep::setHideOnlineStatus($UserData);
 
@@ -340,7 +349,12 @@ if ( erLhcoreClassUser::instance()->hasAccessTo('lhuser','personalcannedmsg') ) 
 	}
 	
 	if (isset($_POST['Save_canned_action']))
-	{	
+	{
+		if (!isset($_POST['csfr_token']) || !$currentUser->validateCSFRToken($_POST['csfr_token'])) {
+			erLhcoreClassModule::redirect('user/account','#canned');
+			exit;
+		}
+
 		$Errors = erLhcoreClassAdminChatValidatorHelper::validateCannedMessage($cannedMessage, true);
 				
 		erLhcoreClassChatEventDispatcher::getInstance()->dispatch('chat.canned_msg_before_save',array('errors' => & $Errors, 'msg' => & $cannedMessage, 'scope' => 'user'));

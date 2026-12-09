@@ -2377,6 +2377,12 @@ class erLhcoreClassGenericBotWorkflow {
                     foreach ($replaceArray as $indexReplace => $replaceValue) {
                         $replaceArray[$indexReplace] = json_encode($replaceValue);
                     }
+                } elseif (isset($params['escape_html']) && $params['escape_html'] === true) {
+                    foreach ($replaceArray as $indexReplace => $replaceValue) {
+                        if (is_string($replaceValue)) {
+                            $replaceArray[$indexReplace] = htmlspecialchars($replaceValue, ENT_QUOTES, 'UTF-8');
+                        }
+                    }
                 }
 
                 $message = str_replace(array_keys($replaceArray), array_values($replaceArray), $message);
@@ -2425,6 +2431,12 @@ class erLhcoreClassGenericBotWorkflow {
                 foreach ($replaceArray as $indexReplace => $replaceValue) {
                     $replaceArray[$indexReplace] = json_encode($replaceValue);
                 }
+            } elseif (isset($params['escape_html']) && $params['escape_html'] === true) {
+                foreach ($replaceArray as $indexReplace => $replaceValue) {
+                    if (is_string($replaceValue)) {
+                        $replaceArray[$indexReplace] = htmlspecialchars($replaceValue, ENT_QUOTES, 'UTF-8');
+                    }
+                }
             }
 
             $message = str_replace(array_keys($replaceArray), array_values($replaceArray), $message);
@@ -2455,7 +2467,7 @@ class erLhcoreClassGenericBotWorkflow {
                     $message = str_replace($elementValue,  $valueAttribute['found'] == true ? ((isset($params['as_json']) && $params['as_json'] == true) ?
                         json_encode($valueAttribute['value']) :
                         ($urlEncodeOutput === true ? rawurlencode($valueAttribute['value']) : (
-                            $escapeProcess === true ? htmlspecialchars($valueAttribute['value']) : $valueAttribute['value']
+                            ($escapeProcess === true || (isset($params['escape_html']) && $params['escape_html'] === true)) ? htmlspecialchars((string)$valueAttribute['value'], ENT_QUOTES, 'UTF-8') : $valueAttribute['value']
                         ))
                     ) : (isset($params['as_json']) && $params['as_json'] == true ? "null" : ''), $message);
                 }
@@ -2486,9 +2498,11 @@ class erLhcoreClassGenericBotWorkflow {
                 ));
                 foreach ($replaceRules as $replaceRule) {
                     if ($replaceRule->is_active) {
+                        $replacedVal = $replaceRule->getValueReplace(['chat' => $params['chat']]);
                         $message = str_replace(
                             '{' . $replaceRule->identifier . '}',
-                            ((isset($params['as_json']) && $params['as_json'] == true) ? json_encode($replaceRule->getValueReplace(['chat' => $params['chat']])) : $replaceRule->getValueReplace(['chat' => $params['chat']]))
+                            ((isset($params['as_json']) && $params['as_json'] == true) ? json_encode($replacedVal)
+                                : ((isset($params['escape_html']) && $params['escape_html'] === true && is_string($replacedVal)) ? htmlspecialchars($replacedVal, ENT_QUOTES, 'UTF-8') : $replacedVal))
                             ,$message);
                     }
                 }

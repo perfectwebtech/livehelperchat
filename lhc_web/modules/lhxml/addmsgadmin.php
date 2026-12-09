@@ -19,7 +19,7 @@ if (trim($form->msg) != '')
 
     $Chat = erLhcoreClassChat::getSession()->load( 'erLhcoreClassModelChat', $Params['user_parameters']['chat_id']);
 
-    if ( erLhcoreClassChat::hasAccessToRead($Chat) )
+    if ( erLhcoreClassChat::hasAccessToRead($Chat) && erLhcoreClassChat::hasAccessToWrite($Chat) )
     {
         $currentUser = erLhcoreClassUser::instance();
         $userData = $currentUser->getUserData();
@@ -41,6 +41,11 @@ if (trim($form->msg) != '')
         $msg->user_id = $messageUserId;
         $msg->time = time();
         $msg->name_support = $userData->name_support;
+
+        if (erLhcoreClassChatValidator::hasHtmlBBCode($msg->msg) && !$currentUser->hasAccessTo('lhchat','htmlbbcodeenabled')) {
+            $msg->msg = '[html] is disabled for you!';
+            $msg->user_id = -1;
+        }
 
         erLhcoreClassChatEventDispatcher::getInstance()->dispatch('chat.before_msg_admin_saved',array('msg' => & $msg, 'chat' => & $Chat));
 

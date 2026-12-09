@@ -3,9 +3,25 @@
 $tpl = erLhcoreClassTemplate::getInstance( 'lhchatarchive/viewarchivedchat.tpl.php');
 
 $archive = erLhcoreClassModelChatArchiveRange::fetch($Params['user_parameters']['archive_id']);
+
+if (!is_object($archive)) {
+    erLhcoreClassModule::redirect('chatarchive/list');
+    exit;
+}
 $archive->setTables();
 
 $chat = erLhcoreClassModelChatArchive::fetch($Params['user_parameters']['chat_id']);
+
+if (!is_object($chat)) {
+    erLhcoreClassModule::redirect('chatarchive/listarchivechats','/'.$archive->id);
+    exit;
+}
+
+if (!erLhcoreClassChat::hasAccessToRead($chat)) {
+    $tpl->setFile('lhchat/errors/adminchatnopermission.tpl.php');
+    $Result['content'] = $tpl->fetch();
+    return;
+}
 
 $tpl->set('chat',$chat);
 $tpl->set('messages', erLhcoreClassModelChatArchiveMsg::getList(array('limit' => 1000,'filter' => array('chat_id' => $chat->id))));

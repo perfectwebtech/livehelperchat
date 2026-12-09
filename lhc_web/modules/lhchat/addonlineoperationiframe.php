@@ -21,6 +21,16 @@ if (trim($form->operation) != '') {
         ));
         exit();
     }
+
+    if (!($onlineuser instanceof erLhcoreClassModelChatOnlineUser)) {
+        echo json_encode(array('error' => 'true', 'result' => 'Visitor was not found'));
+        exit();
+    }
+
+    if (!\LiveHelperChat\Helpers\Chat\OnlineUser::hasAccessToOnlineVisitor($onlineuser, array('current_user' => $currentUser, 'write' => true))) {
+        echo json_encode(array('error' => 'true', 'result' => 'No permission to access this visitor'));
+        exit();
+    }
     
     $onlineuser->operation_chat .= $form->operation . "\n";
     $onlineuser->saveThis();

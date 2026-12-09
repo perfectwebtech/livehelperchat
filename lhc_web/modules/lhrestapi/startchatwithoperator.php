@@ -7,9 +7,22 @@ try {
         throw new Exception('You do not have permission to use group chats.');
     }
 
+    $initiatorUserId = (int)erLhcoreClassRestAPIHandler::getUserId();
+
+    if (isset($Params['user_parameters']['initiator_user_id']) && (int)$Params['user_parameters']['initiator_user_id'] > 0) {
+
+        // Initiating a chat on behalf of another operator would allow reading or creating
+        // private group chats which the caller is not a member of
+        if ((int)$Params['user_parameters']['initiator_user_id'] != $initiatorUserId && !erLhcoreClassRestAPIHandler::hasAccessTo('lhgroupchat', 'manage')) {
+            throw new Exception('You do not have permission to initiate a private chat on behalf of another operator.');
+        }
+
+        $initiatorUserId = (int)$Params['user_parameters']['initiator_user_id'];
+    }
+
     $operators = array(
         (int)$Params['user_parameters']['id'],
-        isset($Params['user_parameters']['initiator_user_id']) && $Params['user_parameters']['initiator_user_id'] > 0 ? (int)$Params['user_parameters']['initiator_user_id'] : (int)erLhcoreClassRestAPIHandler::getUserId()
+        $initiatorUserId
     );
 
     $db = ezcDbInstance::get();
@@ -37,6 +50,10 @@ HAVING
         $userOwner = erLhcoreClassModelUser::fetch($operators[1]);
 
         $operator = erLhcoreClassModelUser::fetch((int)$Params['user_parameters']['id']);
+
+        if (!($userOwner instanceof erLhcoreClassModelUser) || !($operator instanceof erLhcoreClassModelUser)) {
+            throw new Exception('Operator not found!');
+        }
 
         function getLetters($word) {
             $letters = '';
@@ -67,7 +84,7 @@ HAVING
         $groupChat->saveThis();
 
         $msg = new erLhcoreClassModelGroupMsg();
-        $msg->msg = (string)$userOwner->name_official . ' ' . erTranslationClassLhTranslation::getInstance()->getTranslation('chat/adminchat','has invited') . ' ' . $operator->name_official . ' ' . erTranslationClassLhTranslation::getInstance()->getTranslation('chat/adminchat','for the private chat.');
+        $msg->msg = erLhcoreClassChatValidator::stripHtmlBBCode((string)$userOwner->name_official . ' ' . erTranslationClassLhTranslation::getInstance()->getTranslation('chat/adminchat','has invited') . ' ' . $operator->name_official . ' ' . erTranslationClassLhTranslation::getInstance()->getTranslation('chat/adminchat','for the private chat.'));
         $msg->chat_id = $groupChat->id;
         $msg->user_id = -1;
         $msg->time = time();
@@ -97,7 +114,7 @@ HAVING
     echo json_encode($groupChat->getState());
 
 } catch (Exception $e) {
-    http_response_code(400);
+    if (http_response_code() === 200) { http_response_code(400); } // keep 401/403 set by the validator
     echo erLhcoreClassRestAPIHandler::outputResponse(array(
         'error' => true,
         'r' => $e->getMessage()

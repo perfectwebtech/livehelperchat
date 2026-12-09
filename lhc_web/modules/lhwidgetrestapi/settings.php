@@ -127,6 +127,8 @@ if ( $ignorable_ip == '' || !erLhcoreClassIPDetect::isIgnored(erLhcoreClassIPDet
 
     if ($userInstance !== false) {
 
+        $outputResponse['vid'] = $userInstance->vid;
+
         if (erLhcoreClassModelChatConfig::fetch('track_footprint')->current_value == 1 && erLhcoreClassModelChatOnlineUser::getReferer() != '') {
             erLhcoreClassModelChatOnlineUserFootprint::addPageView($userInstance);
         }
@@ -486,8 +488,9 @@ if ($disableNeedHelp === false && ((isset($theme) && $theme instanceof erLhAbstr
     }
 }
 
-if (!isset($outputResponse['chat_ui']['leaveamessage'])) {
-    $outputResponse['chat_ui']['leaveamessage'] = (isset($startDataFields['force_leave_a_message']) && $startDataFields['force_leave_a_message'] == true) ? true : false;
+$forceLeaveMessage = isset($startDataFields['force_leave_a_message']) && $startDataFields['force_leave_a_message'] == true;
+if (!isset($outputResponse['chat_ui']['leaveamessage']) || $forceLeaveMessage === false) {
+    $outputResponse['chat_ui']['leaveamessage'] = $forceLeaveMessage;
 }
 
 $outputResponse['chat_ui']['mobile_popup'] = isset($startDataFields['mobile_popup']) && $startDataFields['mobile_popup'] == true;

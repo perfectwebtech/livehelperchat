@@ -5,6 +5,7 @@
 <?php endif; ?>
 
 <form action="<?php echo erLhcoreClassDesign::baseurl('genericbot/newtrgroup')?>" method="post" enctype="multipart/form-data">
+    <?php include(erLhcoreClassDesign::designtpl('lhkernel/csfr_token.tpl.php'));?>
 
     <?php include(erLhcoreClassDesign::designtpl('lhgenericbot/form_translation.tpl.php'));?>
 

@@ -1,5 +1,6 @@
 <?php
 
+#[\AllowDynamicProperties]
 class erLhcoreClassModelChatEventTrack
 {
     use erLhcoreClassDBTrait;
@@ -38,7 +39,7 @@ class erLhcoreClassModelChatEventTrack
                 break;
 
             case 'data_array':
-                $this->data_array = unserialize($this->data);
+                $this->data_array = unserialize($this->data, array('allowed_classes' => false));
                 return $this->data_array;
                 break;
 

@@ -54,6 +54,24 @@ if (is_array($payload) && count($payload) > 0)
 
             $Chat = erLhcoreClassModelGroupChat::fetch($chat_id);
 
+            if (!is_object($Chat)) {
+                continue;
+            }
+
+            // Private group chats messages, status and roster are available only to their members.
+            // This check has to be done before any response branch, as lastGroupSync is client supplied
+            // and can be used to skip the status branch where the membership was previously verified.
+            if ($Chat->type == erLhcoreClassModelGroupChat::PRIVATE_CHAT && $Chat->user_id != $currentUserId && erLhcoreClassModelGroupChatMember::getCount(array('filter' => array('group_id' => $Chat->id, 'user_id' => $currentUserId))) == 0) {
+                continue;
+            }
+
+            if ($Chat->type == erLhcoreClassModelGroupChat::SUPPORT_CHAT && erLhcoreClassModelGroupChatMember::getCount(array('filter' => array('group_id' => $Chat->id, 'user_id' => $currentUserId))) == 0) {
+                $linkedChat = (int)$Chat->chat_id > 0 ? erLhcoreClassModelChat::fetch((int)$Chat->chat_id) : false;
+                if ($restAPI == true || !($linkedChat instanceof erLhcoreClassModelChat) || !erLhcoreClassChat::hasAccessToRead($linkedChat)) {
+                    continue;
+                }
+            }
+
             $Chat->updateIgnoreColumns = array('last_msg_id');
 
                 $hasAccessToReadArray[$chat_id] = true;
@@ -66,7 +84,7 @@ if (is_array($payload) && count($payload) > 0)
                     foreach ($Messages as $messageIndex => $message) {
                         $Messages[$messageIndex] = $message;
                         if ($restAPI == true) {
-                            $message['msg'] = str_replace('"//','"'. (erLhcoreClassSystem::$httpsMode == true ? 'https:' : 'http:') . '//' ,erLhcoreClassBBCode::make_clickable($message['msg'], array('sender' => $message['user_id'])));
+                            $message['msg'] = str_replace('"//','"'. (erLhcoreClassSystem::$httpsMode == true ? 'https:' : 'http:') . '//' ,erLhcoreClassBBCode::make_clickable(htmlspecialchars($message['msg']), array('sender' => $message['user_id'], 'html_as_text' => true)));
                             $message['is_owner'] = $message['user_id'] == $currentUserId ? 1 : 2;
                             $restAPIContent[] = $message;
                         }
@@ -127,21 +145,7 @@ if (is_array($payload) && count($payload) > 0)
                         'operators' => erLhcoreClassGroupChat::getGroupChatMembers($Chat->id, $currentUserId)
                     );
 
-                    if ($Chat->type == erLhcoreClassModelGroupChat::PRIVATE_CHAT && $Chat->user_id != $currentUserId) {
-                        $validUser = false;
-                        foreach ($resultStatusItem['operators'] as $operator) {
-                            if ($operator->user_id == $currentUserId) {
-                                $validUser = true;
-                                break;
-                            }
-                        }
-
-                        // As this means user tried to read private messages
-                        // Delete it's response
-                        if ($validUser === false) {
-                            $ReturnMessages = [];
-                        }
-                    }
+                    // Non members are filtered out before this point, so we never expose a private chat roster.
 
                     // It was first call we have to check does chat has older messages?
                     if ($MessageID == 0 && isset($newMessagesNumber)) {

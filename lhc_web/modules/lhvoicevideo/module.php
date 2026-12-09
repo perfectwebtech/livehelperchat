@@ -9,11 +9,6 @@ $ViewList['configuration'] = array(
     'functions' => array( 'configuration' )
 );
 
-$ViewList['sessions'] = array(
-    'params' => array(),
-    'functions' => array( 'configuration' )
-);
-
 $ViewList['call'] = array(
     'params' => array('id','hash')
 );
@@ -31,7 +26,11 @@ $ViewList['joinop'] = array(
 
 $ViewList['joinoperator'] = array(
     'params' => array('id'),
-    'functions' => array( 'use' )
+    'functions' => array( 'use' ),
+    // The Agora Web SDK talks to Agora's gateways over HTTPS and secure WebSockets
+    'csp' => array(
+        'connect_src' => 'https: wss:'
+    )
 );
 
 $FunctionList['configuration'] = array('explain' => 'Voice & Video & ScreenShare module configuration');

@@ -16,7 +16,7 @@ if (isset($_POST['DeleteSelected']) && !empty($_POST['canned_id']) && $currentUs
     }
 
     if (isset($_SERVER['HTTP_REFERER'])) {
-        header('Location: ' . $_SERVER['HTTP_REFERER']);
+        header('Location: ' . erLhcoreClassChatValidator::getSafeReferer());
         exit;
     }
 }
@@ -79,7 +79,7 @@ if ($tab == 'cannedmsg') {
         }
 
         if (isset($_SERVER['HTTP_REFERER'])) {
-            header('Location: ' . $_SERVER['HTTP_REFERER']);
+            header('Location: ' . erLhcoreClassChatValidator::getSafeReferer());
         } else {
             erLhcoreClassModule::redirect('chat/cannedmsg');
         }
@@ -119,6 +119,11 @@ if ($tab == 'cannedmsg') {
         $tpl->set('update_records',erLhcoreClassModelCannedMsg::getCount(array_merge_recursive($filterParams['filter'],array('offset' => 0, 'limit' => false, 'sort' => 'id ASC'),$departmentParams)));
 
         if (ezcInputForm::hasPostData()) {
+            $csrfToken = $_SERVER['HTTP_X_CSRFTOKEN'] ?? ($_POST['csfr_token'] ?? '');
+            if ($csrfToken === '' || !$currentUser->validateCSFRToken($csrfToken)) {
+                http_response_code(403);
+                die('Invalid CSRF Token');
+            }
             if ((isset($_POST['disable_canned']) && $_POST['disable_canned'] == 'on') ||
                 (isset($_POST['enable_canned']) && $_POST['enable_canned'] == 'on')
             ) {

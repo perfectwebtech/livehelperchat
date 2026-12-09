@@ -2,6 +2,10 @@
 
 $user = erLhcoreClassModelUser::fetch((int)$Params['user_parameters']['user_id']);
 
+if (!($user instanceof erLhcoreClassModelUser)) {
+    exit;
+}
+
 $currentUser = erLhcoreClassUser::instance();
 
 if ($Params['user_parameters_unordered']['mode'] == 'check')
@@ -43,10 +47,18 @@ if ( isset($_POST['SendMessage']) ) {
     $form = new ezcInputForm( INPUT_POST, $validationFields );
     $Errors = array();
 
+    if (!isset($_POST['csfr_token']) || !$currentUser->validateCSFRToken($_POST['csfr_token'])) {
+        $Errors[] = erTranslationClassLhTranslation::getInstance()->getTranslation('chat/startchat','Invalid CSRF token!');
+    }
+
     if ( !$form->hasValidData( 'Message' ) || $form->Message == '' ) {
         $Errors[] = erTranslationClassLhTranslation::getInstance()->getTranslation('chat/startchat','Please enter your message');
     } elseif ($form->hasValidData( 'Message' )) {
-        $msg->msg = $form->Message;
+        if (erLhcoreClassChatValidator::hasHtmlBBCode($form->Message) && !$currentUser->hasAccessTo('lhchat','htmlbbcodeenabled')) {
+            $Errors[] = '[html] is disabled for you!';
+        } else {
+            $msg->msg = $form->Message;
+        }
     }
 
     if ($form->hasValidData( 'Message' ) && $form->Message != '' && mb_strlen($form->Message) > (int)erLhcoreClassModelChatConfig::fetch('max_message_length')->current_value) {

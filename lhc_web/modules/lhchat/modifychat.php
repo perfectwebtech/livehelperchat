@@ -9,7 +9,7 @@ $tpl = erLhcoreClassTemplate::getInstance('lhchat/modifychat.tpl.php');
 
 session_write_close();
 
-if ( erLhcoreClassChat::hasAccessToRead($chat) && $currentUser->hasAccessTo('lhchat','modifychatcore') ) {
+if ( erLhcoreClassChat::hasAccessToRead($chat) && $currentUser->hasAccessTo('lhchat','modifychatcore') && erLhcoreClassChat::hasAccessToWrite($chat) ) {
     if (ezcInputForm::hasPostData() && isset($_POST['UpdateChatCore'])) {
 
         $db = ezcDbInstance::get();
@@ -59,7 +59,7 @@ if ( erLhcoreClassChat::hasAccessToRead($chat) && $currentUser->hasAccessTo('lhc
 }
 
 // Chat can be closed only by owner
-if ( erLhcoreClassChat::hasAccessToRead($chat) && $currentUser->hasAccessTo('lhchat','modifychat') ) {
+if ( erLhcoreClassChat::hasAccessToRead($chat) && $currentUser->hasAccessTo('lhchat','modifychat') && erLhcoreClassChat::hasAccessToWrite($chat) ) {
 
   if (ezcInputForm::hasPostData() && isset($_POST['UpdateChat'])) {
 
@@ -82,7 +82,7 @@ if ( erLhcoreClassChat::hasAccessToRead($chat) && $currentUser->hasAccessTo('lhc
 
                 erLhcoreClassChatEventDispatcher::getInstance()->dispatch('chat.before_msg_admin_saved', array('msg' => & $msg, 'chat' => & $chat, 'user_id' => $currentUser->getUserID()));
 
-                $msg->msg = (string)$msg->name_support . ' ' . erTranslationClassLhTranslation::getInstance()->getTranslation('chat/closechatadmin', 'changed visitor nick from').' "' . $chatOriginal->nick .'" '.erTranslationClassLhTranslation::getInstance()->getTranslation('chat/closechatadmin', 'to') . ' "' . $chat->nick .'"';
+                $msg->msg = (string)$msg->name_support . ' ' . erTranslationClassLhTranslation::getInstance()->getTranslation('chat/closechatadmin', 'changed visitor nick from').' "' . erLhcoreClassChatValidator::stripHtmlBBCode($chatOriginal->nick) .'" '.erTranslationClassLhTranslation::getInstance()->getTranslation('chat/closechatadmin', 'to') . ' "' . erLhcoreClassChatValidator::stripHtmlBBCode($chat->nick) .'"';
 
                 $msg->saveThis();
                 

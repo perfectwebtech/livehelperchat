@@ -676,9 +676,12 @@ class erLhcoreClassBBCode
 
         $prepend = '';
         $append = '';
-        if (isset($matches[1]) && $matches[1] != '' && !empty(self::esc_url($matches[1]))) {
-            $prepend = '<a class="link" rel="noreferrer" target="_blank" href="' . $matches[1] . '">';
-            $append = '</a>';
+        if (isset($matches[1]) && $matches[1] != '') {
+            $href = self::esc_url(htmlspecialchars_decode(trim($matches[1]), ENT_QUOTES));
+            if (!empty($href)) {
+                $prepend = '<a class="link" rel="noreferrer" target="_blank" href="' . $href . '">';
+                $append = '</a>';
+            }
         }
 
         return  "<div class=\"img_embed\">{$prepend}<img title=\"\" onclick='lhinst.zoomImage(this)' class='action-image img-fluid' src=\"".$url."\" alt=\"\" />{$append}</div>";
@@ -771,7 +774,9 @@ class erLhcoreClassBBCode
    }
 
    public static function _make_button_action($matches) {
-        return "<button type=\"button\" class=\"btn btn-xs text-white fs13 btn-secondary\" onclick=\"lhinst.buttonAction($(this),'" . htmlspecialchars(strip_tags($matches[1])) . "')\">" . htmlspecialchars($matches[2]) . "</button>";
+        $actionRaw = strip_tags(htmlspecialchars_decode($matches[1], ENT_QUOTES));
+        $actionJsSafe = strtr($actionRaw, array('\\' => '\\\\', '\'' => '\\\'', "\r" => '', "\n" => ''));
+        return "<button type=\"button\" class=\"btn btn-xs text-white fs13 btn-secondary\" onclick=\"lhinst.buttonAction($(this),'" . htmlspecialchars($actionJsSafe, ENT_QUOTES, 'UTF-8') . "')\">" . htmlspecialchars($matches[2], ENT_QUOTES, 'UTF-8', false) . "</button>";
    }
 
    public static function _make_link_trigger($matches) {
@@ -816,48 +821,51 @@ class erLhcoreClassBBCode
    		    $mainData = explode(' ',$matches[1]);
    		    $parts = explode('_',$mainData[0]);
    			$fileID = $parts[0];
-   			$hash = $parts[1];
+   			$hash = isset($parts[1]) ? $parts[1] : '';
    			$displayType = isset($parts[2]) ? $parts[2] : null;
    			try {
    				$file = erLhcoreClassModelChatFile::fetch($fileID);
 
    				if (is_object($file)) {
                     // Check that user has permission to see the chat. Let say if user purposely types file bbcode
-                    if ($hash == $file->security_hash) {
+                    if (is_string($hash) && $hash !== '' && is_string($file->security_hash) && $file->security_hash !== '' && hash_equals($file->security_hash, $hash)) {
+                        $safeHash = htmlspecialchars($file->security_hash, ENT_QUOTES, 'UTF-8');
+                        $safeExtension = htmlspecialchars($file->extension, ENT_QUOTES, 'UTF-8');
+                        $safeType = htmlspecialchars($file->type, ENT_QUOTES, 'UTF-8');
                         $fileExtension = strtolower($file->extension);
                         if (in_array($fileExtension,['jfif','jpg','jpeg','png','gif','webp'])){
                             // Make link if required
                             $prepend = '';
                             $append = '';
                             if (isset($mainData[1])) {
-                                $subpartParts = explode('=',$mainData[1]);
+                                $subpartParts = explode('=', $mainData[1], 2);
                                 if ($subpartParts[0] == 'link') {
                                     if (!isset($subpartParts[1])) {
-                                        $prepend = '<a class="link" rel="noreferrer" target="_blank" href="'. self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$hash}/(inline)/true\">";
+                                        $prepend = '<a class="link" rel="noreferrer" target="_blank" href="'. self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$safeHash}/(inline)/true\">";
                                         $append = '</a>';
                                     } else {
-                                        $url = self::esc_url($subpartParts[1]);
+                                        $url = self::esc_url(htmlspecialchars_decode($subpartParts[1], ENT_QUOTES));
                                         if ($url != ''){
-                                            $prepend = '<a class="link" rel="noreferrer" target="_blank" href="' . self::esc_url($subpartParts[1]) . '">';
+                                            $prepend = '<a class="link" rel="noreferrer" target="_blank" href="' . $url . '">';
                                             $append = '</a>';
                                         }
                                     }
                                 }
                             } else {
                                 $prepend = '<div class="position-relative">';
-                                $append = '<a class="hidden-download" target="_blank" rel="noreferrer" href="'. self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$hash}".'/(inline)/true"></a></div>';
+                                $append = '<a class="hidden-download" target="_blank" rel="noreferrer" href="'. self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$safeHash}".'/(inline)/true"></a></div>';
                             }
-                            return $prepend . '<img onclick="lhinst.zoomImage(this)" id="img-file-' . $file->id . '" title="'.htmlspecialchars($file->upload_name).'" class="action-image img-fluid" src="' . self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$hash}" . '" alt="'.htmlspecialchars($file->upload_name).'" />' . $append;
+                            return $prepend . '<img onclick="lhinst.zoomImage(this)" id="img-file-' . $file->id . '" title="'.htmlspecialchars($file->upload_name).'" class="action-image img-fluid" src="' . self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$safeHash}" . '" alt="'.htmlspecialchars($file->upload_name).'" />' . $append;
                         }
 
                         $audio = '';
                         if (in_array($fileExtension,['mp3','wav','ogg','oga'])) {
-                            return '<a rel="noreferrer" class="hidden-download audio-download" href="'. self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$hash}".'"></a><audio preload="none" style="width: 230px" controls><source src="' . self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$hash}" . '" type="' . $file->type . '"></audio>';
+                            return '<a rel="noreferrer" class="hidden-download audio-download" href="'. self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$safeHash}".'"></a><audio preload="none" style="width: 230px" controls><source src="' . self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$safeHash}" . '" type="' . $safeType . '"></audio>';
                         } elseif (in_array($fileExtension,['mp4','avi','mov','ogg','3gpp'])) {
-                            $audio = '<br><div class="embed-responsive embed-responsive-16by9"><video class="embed-responsive-item" controls><source src="' . self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$hash}" . '"></video></div>';
+                            $audio = '<br><div class="embed-responsive embed-responsive-16by9"><video class="embed-responsive-item" controls><source src="' . self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$safeHash}" . '"></video></div>';
                         }
 
-                        return "<a href=\"" . self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$hash}\" target=\"_blank\" rel=\"noreferrer\" class=\"link\" >" . erTranslationClassLhTranslation::getInstance()->getTranslation('file/file', 'Download file') . ' - ' . htmlspecialchars($file->upload_name) . ' [' . $file->extension . ']' . "</a>" . $audio;
+                        return "<a href=\"" . self::getHost() . erLhcoreClassDesign::baseurl('file/downloadfile') . "/{$file->id}/{$safeHash}\" target=\"_blank\" rel=\"noreferrer\" class=\"link\" >" . erTranslationClassLhTranslation::getInstance()->getTranslation('file/file', 'Download file') . ' - ' . htmlspecialchars($file->upload_name) . ' [' . $safeExtension . ']' . "</a>" . $audio;
                     }
                 }
 
@@ -874,7 +882,11 @@ class erLhcoreClassBBCode
    {
        if (isset($matches[1])){
                   
-           list($surveyId, $surveyItemId) = explode('_',str_replace(array('"','&quot;'),'', $matches[1]));
+           $parts = explode('_', str_replace(array('"','&quot;'), '', $matches[1]));
+           if (count($parts) !== 2) {
+               return '';
+           }
+           list($surveyId, $surveyItemId) = $parts;
            
            try {
                              
@@ -882,9 +894,12 @@ class erLhcoreClassBBCode
 
                    $surveyItem = erLhAbstractModelSurveyItem::fetch($surveyItemId);
 
-                   if ($surveyId == $surveyItem->survey_id) 
+                   if (is_object($surveyItem) && (int)$surveyId === (int)$surveyItem->survey_id) 
                    {
                        $survey = erLhAbstractModelSurvey::fetch($surveyId);
+                       if (!is_object($survey)) {
+                           return '';
+                       }
                        return "<a href=\"" . self::getHost()  . erLhcoreClassDesign::baseurl('survey/collected')."/{$survey->id}?show={$surveyItem->id}\" target=\"_blank\" rel=\"noreferrer\" class=\"link\" >" . erTranslationClassLhTranslation::getInstance()->getTranslation('file/file','Collected survey data') . ' - ' . htmlspecialchars($survey->name) . "</a>";
                    }
                }
@@ -901,13 +916,18 @@ class erLhcoreClassBBCode
    public static function _make_url_mail_file($matches){
 
    		if (isset($matches[1])){
-   			list($fileID,$hash) = explode('_',$matches[1]);
+   			$parts = explode('_', $matches[1]);
+            if (count($parts) < 2) {
+                return '';
+            }
+            $fileID = $parts[0];
+            $hash = $parts[1];
    			try {
    				$file = erLhcoreClassModelChatFile::fetch($fileID);
 
    				// Check that user has permission to see the chat. Let say if user purposely types file bbcode
-   				if ($hash == $file->security_hash) {
-   					return self::getHost() . erLhcoreClassDesign::baseurldirect('file/downloadfile')."/{$file->id}/{$hash}";
+   				if (is_object($file) && is_string($hash) && $hash !== '' && is_string($file->security_hash) && $file->security_hash !== '' && hash_equals($file->security_hash, $hash)) {
+   					return self::getHost() . erLhcoreClassDesign::baseurldirect('file/downloadfile')."/{$file->id}/{$file->security_hash}";
    				}
    			} catch (Exception $e) {
 
@@ -1012,8 +1032,14 @@ class erLhcoreClassBBCode
            $matches = array();
            preg_match_all('/\[html_snippet\](.*?)\[\/html_snippet\]/is',$msg,$matches);
            foreach ($matches[0] as $index => $match) {
+               // Only a canned message id is a valid html_snippet reference. Anything else
+               // (e.g. a visitor supplied message) must never be treated as a snippet.
+               $messageCanned = trim($matches[1][$index]);
+               if ($messageCanned === '' || !ctype_digit($messageCanned)) {
+                   continue;
+               }
                $msg = str_replace($match,'',$msg);
-               $meta['html_snippet'][] = $matches[1][$index];
+               $meta['html_snippet'][] = (int)$messageCanned;
            }
        }
        return $meta;
@@ -1105,29 +1131,30 @@ class erLhcoreClassBBCode
 
         $ret = preg_replace_callback('/\[url\="?(.*?)"?\](.*?)\[\/url\]/ms', "erLhcoreClassBBCode::_make_url_embed", $ret);
 
-        if (isset($paramsMessage['sender']) && $paramsMessage['sender'] == 0) {
-            $ret = preg_replace('/\[html\](.*?)\[\/html\]/ms','',$ret);
+        if ((isset($paramsMessage['sender']) && $paramsMessage['sender'] == 0) || (isset($paramsMessage['user_id_raw']) && $paramsMessage['user_id_raw'] == 0)) {
+            $ret = erLhcoreClassChatValidator::stripHtmlBBCode($ret);
         } else if (isset($paramsMessage['html_as_text']) && $paramsMessage['html_as_text'] == true) {
-            $ret = preg_replace_callback('/\[html\](.*?)\[\/html\]/ms', function ($matches) {
-                return '<code class="rounded mx170 text-white">'.trim($matches[1]).'</code>';
-            }, $ret);
+            $ret = preg_replace_callback('/\[html\]((?:[^[]++|\[(?!\/?html\])|(?R))*)\[\/html\]/ims', function ($matches) {
+                $content = str_ireplace(['[html]', '[/html]'], '', $matches[1]);
+                return '<code class="rounded mx170 text-white">'.trim($content).'</code>';
+            }, $ret) ?? $ret;
+        } else {
+            $ret = preg_replace_callback('/\[html\]((?:[^[]++|\[(?!\/?html\])|(?R))*)\[\/html\]/ims', function ($matches) use ($paramsMessage) {
+                $html = htmlspecialchars_decode(str_ireplace(['[html]', '[/html]'], '', $matches[1]));
+
+                $html = preg_replace_callback('/"window\.parent\.(.*)"/ms',function ($matches){
+                    return "'lhinst.executeRemoteCommands([\"lhc_eval:" . $matches[1] . "\"])'";
+                },$html);
+
+                // Remove JS if it's not the first run
+                if (!isset($paramsMessage['render_js']) || $paramsMessage['render_js'] == false) {
+                    $html = preg_replace("/<script\b[^>]*>.*?<\/script>/is", "", $html);
+                }
+
+                return $html;
+
+            }, $ret) ?? $ret;
         }
-
-        $ret = preg_replace_callback('/\[html\](.*?)\[\/html\]/ms', function ($matches) use ($paramsMessage) {
-            $html = htmlspecialchars_decode($matches[1]);
-
-            $html = preg_replace_callback('/"window\.parent\.(.*)"/ms',function ($matches){
-                return "'lhinst.executeRemoteCommands([\"lhc_eval:" . $matches[1] . "\"])'";
-            },$html);
-
-            // Remove JS if it's not the first run
-            if (!isset($paramsMessage['render_js']) || $paramsMessage['render_js'] == false) {
-                $html = preg_replace("/<script.*?\/script>/s", "", $html);
-            }
-
-            return $html;
-
-        }, $ret);
 
 
         if ($makeLinksClickable) {

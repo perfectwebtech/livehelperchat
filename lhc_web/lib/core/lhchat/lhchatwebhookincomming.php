@@ -46,6 +46,34 @@ class erLhcoreClassChatWebhookIncoming {
         }
     }
 
+    /**
+     * Removes [html]...[/html] BBCode wrapper from every value of the incoming payload.
+     *
+     * That BBCode is rendered as raw HTML in the back office, so an external system must
+     * never be able to deliver HTML/JavaScript into an operator session.
+     */
+    public static function stripHtmlBBCode($payload)
+    {
+        if (is_array($payload)) {
+            foreach ($payload as $key => $value) {
+                $payload[$key] = self::stripHtmlBBCode($value);
+            }
+
+            return $payload;
+        }
+
+        if (is_string($payload)) {
+            do {
+                $previous = $payload;
+                $payload = str_ireplace(array('[html]', '[/html]'), '', $payload);
+            } while ($payload !== $previous);
+
+            return $payload;
+        }
+
+        return $payload;
+    }
+
     public static function processMessage($incomingWebhook, $payloadMessage, $payloadAll) {
 
         $conditions = $incomingWebhook->conditions_array;
@@ -1294,7 +1322,7 @@ class erLhcoreClassChatWebhookIncoming {
 
         if (!is_array($url)) {
 
-            $mediaContent = erLhcoreClassModelChatOnlineUser::executeRequest($url, $headers);
+            $mediaContent = erLhcoreClassModelChatOnlineUser::executeRequest($url, $headers, ['deny_local' => true]);
 
             // File name
             $partsFilename = explode('/',strtok($url, '?'));
@@ -1302,12 +1330,17 @@ class erLhcoreClassChatWebhookIncoming {
 
             // File extension
             $partsExtension = explode('.',strtok($url, '?'));
-            $file_extension = array_pop($partsExtension);
+            $file_extension = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', (string)array_pop($partsExtension)));
 
         } else {
             $mediaContent = $url['body'];
-            $file_extension = isset($url['ext']) ? (string)$url['ext'] : '';
+            $file_extension = isset($url['ext']) ? strtolower(preg_replace('/[^a-zA-Z0-9]/', '', (string)$url['ext'])) : '';
             $upload_name = isset($url['upload_name']) ? (string)$url['upload_name'] : '';
+        }
+
+        // Only extensions with a known MIME type are kept
+        if ($file_extension === '' || self::getExtensionByMime($file_extension, true) === null) {
+            $file_extension = 'bin';
         }
 
         if (!empty($mediaContent)) {
@@ -1334,13 +1367,21 @@ class erLhcoreClassChatWebhookIncoming {
             file_put_contents($path . $fileUpload->name, $mediaContent);
             chmod($path . $fileUpload->name, 0644);
 
-            if (!is_array($url) || !isset($url['mime'])) {
-                $mimeType = erLhcoreClassThemeValidator::get_mime($path . $fileUpload->name);
-            } else {
+            // The type comes from the content; a type named in the payload is only a fallback.
+            $mimeType = erLhcoreClassFileUpload::verifyContentTypeSafe($path . $fileUpload->name);
+            if ($mimeType === false && is_array($url) && isset($url['mime']) && is_string($url['mime']) && !isset(erLhcoreClassFileUpload::$activeContentTypes[strtolower($url['mime'])])) {
                 $mimeType = $url['mime'];
             }
+            if ($mimeType === false) {
+                $mimeType = erLhcoreClassThemeValidator::get_mime($path . $fileUpload->name);
+            }
+            if (is_string($mimeType) && isset(erLhcoreClassFileUpload::$activeContentTypes[strtolower($mimeType)])) {
+                // Never keep a page or program from a messaging channel under a type a browser would run
+                $mimeType = 'application/octet-stream';
+                $fileUpload->extension = 'bin';
+            }
 
-            if ($mimeType !== false) {
+            if ($mimeType !== false && $mimeType !== 'application/octet-stream') {
                 $extension = self::getExtensionByMime($mimeType);
                 if ($extension !== false) {
                     $fileUpload->extension = $extension;
@@ -1417,14 +1458,14 @@ class erLhcoreClassChatWebhookIncoming {
         if ($getMime == false) {
             return array_search($mimeType,$mime_types);
         } else {
-            return $mime_types[$mimeType];
+            return isset($mime_types[$mimeType]) ? $mime_types[$mimeType] : null;
         }
     }
 
     public function parseFilesBase64($params, $chat) {
 
         $fileParts = explode('.',$params['file_name']);
-        $extension = array_pop($fileParts);
+        $extension = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', (string)array_pop($fileParts)));
 
         $returnArray = array();
         $returnArray['mime'] = self::getExtensionByMime($extension, true);
@@ -1440,6 +1481,36 @@ class erLhcoreClassChatWebhookIncoming {
         $bodyPOST = self::extractMessageBody($params['body_post'], $params['msg'], true);
         $headers = [];
 
+        $URLRequest = self::extractMessageBody($params['url'], $params['msg']);
+
+        $urlParts = parse_url($URLRequest);
+
+        if (!is_array($urlParts) || !isset($urlParts['scheme']) || !in_array(strtolower($urlParts['scheme']), ['http','https'])) {
+            throw new \Exception('Only HTTP/HTTPS are supported!');
+        }
+
+        $host = $urlParts['host'] ?? '';
+        $port = isset($urlParts['port']) ? (int)$urlParts['port'] : (strtolower($urlParts['scheme']) === 'https' ? 443 : 80);
+
+        if ($host === '' || strtolower($host) === 'localhost') {
+            throw new \Exception('Blocked: private destination');
+        }
+
+        // Literal IPs are validated as-is; hostnames are resolved once and then pinned below
+        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+            $resolvedIp = $host;
+        } else {
+            $resolvedIp = gethostbyname($host);
+
+            if ($resolvedIp === $host || filter_var($resolvedIp, FILTER_VALIDATE_IP) === false) {
+                throw new \Exception('Blocked: unresolvable host');
+            }
+        }
+
+        if (filter_var($resolvedIp, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+            throw new \Exception('Blocked: private/reserved IP');
+        }
+
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
         curl_setopt($ch, CURLOPT_TIMEOUT, 10);
@@ -1453,8 +1524,13 @@ class erLhcoreClassChatWebhookIncoming {
             $headers[] ='Content-Type: application/json';
         }
 
-        curl_setopt($ch, CURLOPT_URL, self::extractMessageBody($params['url'], $params['msg']));
-        @curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+        curl_setopt($ch, CURLOPT_URL, $URLRequest);
+
+        // Pin DNS to the validated IP to prevent DNS rebinding / multi-record bypass
+        curl_setopt($ch, CURLOPT_RESOLVE, [$host . ':' . $port . ':' . $resolvedIp]);
+
+        // Redirects would bypass the validated destination
+        @curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
 
         if (isset($params['request_headers']) && trim($params['request_headers']) != '') {
             $paramsHeader = $params['msg'];

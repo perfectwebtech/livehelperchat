@@ -5,6 +5,7 @@
 <?php endif; ?>
 
 <form action="<?php echo erLhcoreClassDesign::baseurl('genericbot/newexception')?>" method="post" ng-non-bindable>
+    <?php include(erLhcoreClassDesign::designtpl('lhkernel/csfr_token.tpl.php'));?>
 
     <?php include(erLhcoreClassDesign::designtpl('lhgenericbot/form_exception.tpl.php'));?>
 
