@@ -49,7 +49,7 @@ class erLhcoreClassChatbox {
     		$data = (array)$chatboxData->data;
     		$canCreate = $data['chatbox_auto_enabled'] == 1 ? true : false;
     		if ($canCreate == false) {
-    			if (sha1($data['chatbox_secret_hash'].sha1($data['chatbox_secret_hash'].$identifier)) == $chathash) {
+    			if (erLhcoreClassChat::safeHashEquals(sha1($data['chatbox_secret_hash'].sha1($data['chatbox_secret_hash'].$identifier)), $chathash)) {
     				$canCreate = true;
     			}
     		}

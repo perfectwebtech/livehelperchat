@@ -71,7 +71,7 @@ class erLhcoreClassURL extends ezcUrl {
                     $urlInstance->setParam('function',$urlInstance->getParam( 'function' ));
                 }
                                
-                if (isset($_POST['switchLang']) && in_array($_POST['switchLang'], $availableSiteaccess)){                	                	
+                if (isset($_POST['switchLang']) && is_string($_POST['switchLang']) && $_POST['switchLang'] != 'site_admin' && in_array($_POST['switchLang'], $availableSiteaccess)){ // The back office is entered only by its URL, otherwise a public URL bypasses web server rules for /site_admin
                 	$optionsSiteAccessOverride = $cfgSite->getSetting('site_access_options', $_POST['switchLang']);
                 	$sysConfiguration->Language = $optionsSiteAccessOverride['locale'];                	
                 	$sysConfiguration->SiteAccess = $_POST['switchLang'];
@@ -94,7 +94,7 @@ class erLhcoreClassURL extends ezcUrl {
                 $sysConfiguration->ThemeSite = $optionsSiteAccess['theme'];
                 $sysConfiguration->ContentLanguage = $optionsSiteAccess['content_language'];
 
-                if (isset($_POST['switchLang']) && in_array($_POST['switchLang'], $availableSiteaccess)){
+                if (isset($_POST['switchLang']) && is_string($_POST['switchLang']) && $_POST['switchLang'] != 'site_admin' && in_array($_POST['switchLang'], $availableSiteaccess)){ // The back office is entered only by its URL, otherwise a public URL bypasses web server rules for /site_admin
                 	$optionsSiteAccessOverride = $cfgSite->getSetting('site_access_options',$_POST['switchLang']);
                 	$sysConfiguration->Language = $optionsSiteAccessOverride['locale'];
                 	$sysConfiguration->SiteAccess = $_POST['switchLang'];                	

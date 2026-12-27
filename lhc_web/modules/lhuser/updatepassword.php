@@ -11,7 +11,7 @@ if ($ts > time()) {
     $secretHash = erConfigClassLhConfig::getInstance()->getSetting( 'site', 'secrethash' );
     $hashToVerify = hash_hmac('sha256', implode(',', array($userId,$ts)), $secretHash);
 
-    if ($hashToVerify == $hash) {
+    if (erLhcoreClassChat::safeHashEquals($hashToVerify, $hash)) {
 
         $user = erLhcoreClassModelUser::fetch($userId);
 

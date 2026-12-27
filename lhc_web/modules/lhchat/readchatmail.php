@@ -9,7 +9,7 @@ try {
     $secretHash = $cfgSite->getSetting( 'site', 'secrethash' );
     $hashVerify = sha1($secretHash . $chat->hash . $chat->id);
 
-    if ($hashVerify == $Params['user_parameters']['hash']) {
+    if (erLhcoreClassChat::safeHashEquals($hashVerify, $Params['user_parameters']['hash'])) {
         $errors = array();
 
         erLhcoreClassChatEventDispatcher::getInstance()->dispatch('chat.before_print',array('chat' => & $chat, 'errors' => & $errors));

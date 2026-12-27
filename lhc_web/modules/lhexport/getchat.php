@@ -11,7 +11,7 @@ try {
         throw new Exception('Export hash is empty or too short!');
     }
 
-	if ( sha1('getchat'.$hashSecret) == $hash ) {
+	if ( erLhcoreClassChat::safeHashEquals(sha1('getchat'.$hashSecret), $hash) ) {
 
 		$chat = erLhcoreClassModelChat::fetch((string)$Params['user_parameters']['chat_id']);
 

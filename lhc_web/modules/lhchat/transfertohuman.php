@@ -12,7 +12,7 @@ $validStatuses = array(
 
 erLhcoreClassChatEventDispatcher::getInstance()->dispatch('chat.validstatus_chat',array('chat' => & $chat, 'valid_statuses' => & $validStatuses));
 
-if ($chat->hash == $Params['user_parameters']['hash'] && (in_array($chat->status,$validStatuses))) {
+if (erLhcoreClassChat::safeHashEquals($chat->hash, $Params['user_parameters']['hash']) && (in_array($chat->status,$validStatuses))) {
 
     $chat->status = erLhcoreClassModelChat::STATUS_PENDING_CHAT;
     $chat->status_sub_sub = 2; // Will be used to indicate that we have to show notification for this chat if it appears on list

@@ -13,7 +13,7 @@ $autologinConfiguration = false;
 
 if (isset($data['autologin_options'])) {
     foreach ($data['autologin_options'] as $loginData) {
-        if ($loginData['secret_hash'] != '' && $loginData['secret_hash'] == $hash && $loginData['ip'] != '' && erLhcoreClassIPDetect::isIgnored(erLhcoreClassIPDetect::getIP(),explode(',',$loginData['ip']))) {
+        if ($loginData['secret_hash'] != '' && erLhcoreClassChat::safeHashEquals($loginData['secret_hash'], $hash) && $loginData['ip'] != '' && erLhcoreClassIPDetect::isIgnored(erLhcoreClassIPDetect::getIP(),explode(',',$loginData['ip']))) {
             $autologinConfiguration = $loginData;
             break;
         }

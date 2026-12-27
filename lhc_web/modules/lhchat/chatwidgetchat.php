@@ -62,7 +62,7 @@ try {
         ));
     }
 
-    if ($chat->hash == $Params['user_parameters']['hash'])
+    if (erLhcoreClassChat::safeHashEquals($chat->hash, $Params['user_parameters']['hash']))
     {
         $survey = is_numeric($Params['user_parameters_unordered']['survey']) ? (int)$Params['user_parameters_unordered']['survey'] : false;
         $tpl->set('chat_id',$Params['user_parameters']['chat_id']);

@@ -3,36 +3,25 @@ header ( 'content-type: application/json; charset=utf-8' );
 header ( 'Access-Control-Allow-Origin: *' );
 header ( 'Access-Control-Allow-Headers: Origin, X-Requested-With, Content-Type, Accept' );
 
-$checkHash = true;
-$vid = false;
+// Chat data is changed only with the chat hash. The visitor id alone is not a permission for that.
+$chatHash = $Params['user_parameters_unordered']['hash'] != '' ? $Params['user_parameters_unordered']['hash'] : $Params['user_parameters_unordered']['hash_resume'];
 
-if ($Params ['user_parameters_unordered'] ['hash'] != '') {
-	list ( $chatID, $hash ) = explode ( '_', $Params ['user_parameters_unordered'] ['hash'] );
-} else if ($Params ['user_parameters_unordered'] ['hash_resume'] != '') {
-	list ( $chatID, $hash ) = explode ( '_', $Params ['user_parameters_unordered'] ['hash_resume'] );
-} elseif ($Params ['user_parameters_unordered'] ['vid'] != '') {
-	$vid = erLhcoreClassModelChatOnlineUser::fetchByVid ( $Params ['user_parameters_unordered'] ['vid'] );
-	
-	if ($vid !== false) {
-		$chatID = $vid->chat_id;
-		$checkHash = false;
-	} else {
-		echo json_encode ( array (
-				'stored' => 'false' 
-		) );
-		exit ();
-	}
+if ($chatHash == '') {
+	echo json_encode(array('stored' => 'false'));
+	exit;
 }
+
+list($chatID, $hash) = array_pad(explode('_', (string)$chatHash, 2), 2, '');
 
 try {
 	
-	if ($chatID > 0) {
+	if (is_numeric($chatID) && $chatID > 0) {
 		$chat = erLhcoreClassChat::getSession ()->load ( 'erLhcoreClassModelChat', $chatID );
 	} else {
 		$chat = false;
 	}
 	
-	if ((($checkHash == true && $chat !== false && $chat->hash == $hash) || $checkHash == false) && (is_object ( $vid ) || ($chat !== false && $chat->status == erLhcoreClassModelChat::STATUS_PENDING_CHAT || $chat->status == erLhcoreClassModelChat::STATUS_ACTIVE_CHAT))) {
+	if ($chat instanceof erLhcoreClassModelChat && erLhcoreClassChat::safeHashEquals($chat->hash, $hash) && ($chat->status == erLhcoreClassModelChat::STATUS_PENDING_CHAT || $chat->status == erLhcoreClassModelChat::STATUS_ACTIVE_CHAT)) {
 		
 		$data = $_POST ['data'];
 		$jsonData = json_decode ( $data, true );

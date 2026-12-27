@@ -23,7 +23,7 @@ if ($Params['user_parameters_unordered']['hash'] != '' || $Params['user_paramete
             $chat = false;
         }
 
-        if ($chat !== false && $chat->hash === $hash && ($chat->status == erLhcoreClassModelChat::STATUS_BOT_CHAT || $chat->status == erLhcoreClassModelChat::STATUS_PENDING_CHAT || $chat->status == erLhcoreClassModelChat::STATUS_ACTIVE_CHAT)) {
+        if ($chat !== false && erLhcoreClassChat::safeHashEquals($chat->hash, $hash) && ($chat->status == erLhcoreClassModelChat::STATUS_BOT_CHAT || $chat->status == erLhcoreClassModelChat::STATUS_PENDING_CHAT || $chat->status == erLhcoreClassModelChat::STATUS_ACTIVE_CHAT)) {
 
             $fileData = erLhcoreClassModelChatConfig::fetch('file_configuration');
             $data = (array)$fileData->data;

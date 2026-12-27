@@ -1400,6 +1400,28 @@ class erLhcoreClassChat {
        return $rows[0]['found'] == 1;
    }
 
+   /**
+    * Compares a stored secret (chat hash, visitor id, file hash) with a value from the request.
+    *
+    * Never use `==` for this: request values can come from JSON, where `true` loosely equals any
+    * non empty string, and numeric strings are compared as numbers ("0e12" == "0e34").
+    * An empty stored value never matches.
+    *
+    * @param mixed $known stored value
+    * @param mixed $user value from the request
+    * @return bool
+    */
+   public static function safeHashEquals($known, $user)
+   {
+       if (!is_scalar($known) || !is_scalar($user) || is_bool($known) || is_bool($user)) {
+           return false;
+       }
+
+       $known = (string)$known;
+
+       return $known !== '' && hash_equals($known, (string)$user);
+   }
+
    public static function generateHash($length = 40)
    {
        $string = '';
@@ -1434,7 +1456,7 @@ class erLhcoreClassChat {
    
    public static function setTimeZoneByChat($chat)
    {
-   		if ($chat->user_tz_identifier != '') {
+   		if ($chat instanceof erLhcoreClassModelChat && $chat->user_tz_identifier != '') {
    			erLhcoreClassModule::$defaultTimeZone = $chat->user_tz_identifier;
    			date_default_timezone_set(erLhcoreClassModule::$defaultTimeZone);   			
    		} 
@@ -1588,29 +1610,6 @@ class erLhcoreClassChat {
 	   	}
 
 	   	return false;
-   }
-
-   public static function reopenChatWidgetV2($onlineUser, $chat, $params) {
-        if ($onlineUser->chat_id > 0) {
-            $chatOld = erLhcoreClassModelChat::fetch($onlineUser->chat_id);
-
-            // Old chat was not found
-            if (!($chatOld instanceof erLhcoreClassModelChat)) {
-                return;
-            }
-
-            if ($chatOld->status == erLhcoreClassModelChat::STATUS_ACTIVE_CHAT ||
-                $chatOld->status == erLhcoreClassModelChat::STATUS_PENDING_CHAT ||
-                $chatOld->status == erLhcoreClassModelChat::STATUS_BOT_CHAT
-                || ($params['reopen_closed'] == true && $chatOld->status == erLhcoreClassModelChat::STATUS_CLOSED_CHAT && ($chat->last_user_msg_time == 0 || $chat->last_op_msg_time > time() - (int)$params['open_closed_chat_timeout']))
-            ) {
-                // Just switch chat ID, that's it.
-                // The rest will be done automatically.
-                $chat->id = $chatOld->id;
-                $chat->remarks = $chatOld->remarks;
-                $chat->old_last_msg_id = $chatOld->last_msg_id;
-            }
-        }
    }
 
    /**
@@ -2085,7 +2084,8 @@ class erLhcoreClassChat {
     * */
    public static function safe_json_encode($value) {
         
-       $encoded = json_encode($value);
+       // Still valid JSON, but never HTML if a browser is made to show the answer as a page
+       $encoded = json_encode($value, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
         
        switch (json_last_error()) {
            case JSON_ERROR_NONE:

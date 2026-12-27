@@ -834,7 +834,7 @@ class erLhcoreClassGenericBotWorkflow {
 
                                 if (is_object($file)) {
                                     // Check that user has permission to see the chat. Let say if user purposely types file bbcode
-                                    if ($partsFile[1] == $file->security_hash) {
+                                    if (erLhcoreClassChat::safeHashEquals($file->security_hash, $partsFile[1])) {
                                         if (preg_match('/' . $eventData['content']['preg_match'] . '/', $file->extension)) {
                                             $invalidMessage = false;
                                         } else {
@@ -1748,17 +1748,30 @@ class erLhcoreClassGenericBotWorkflow {
         return $messages;
     }
 
+    /**
+     * Compares a stored button or option value with the one a visitor has sent. Visitor values come from
+     * JSON, where `true` loosely equals any non empty string, so both are compared as strings.
+     */
+    public static function isSameClickValue($known, $user)
+    {
+        if (!is_scalar($known) || !is_scalar($user) || is_bool($known) || is_bool($user)) {
+            return false;
+        }
+
+        return (string)$known === (string)$user;
+    }
+
     public static function getClickName($metaData, $payload, $returnAll = false, $paramsExecution = array())
     {
         if (isset($metaData['content']['quick_replies'])) {
             foreach ($metaData['content']['quick_replies'] as $reply) {
-                if ($reply['content']['payload'] == $payload && (!isset($paramsExecution['payload_hash']) || $paramsExecution['payload_hash'] == '' || md5($reply['content']['name']) == $paramsExecution['payload_hash'])) {
+                if (self::isSameClickValue($reply['content']['payload'], $payload) && (!isset($paramsExecution['payload_hash']) || $paramsExecution['payload_hash'] === '' || self::isSameClickValue(md5($reply['content']['name']), $paramsExecution['payload_hash']))) {
                     return $returnAll == false ? $reply['content']['name'] : $reply['content'];
                 }
             }
         } elseif (isset($metaData['content']['buttons_generic'])) {
             foreach ($metaData['content']['buttons_generic'] as $reply) {
-                if ($reply['content']['payload'] == $payload && (!isset($paramsExecution['payload_hash']) || $paramsExecution['payload_hash'] == '' || md5($reply['content']['name']) == $paramsExecution['payload_hash'])) {
+                if (self::isSameClickValue($reply['content']['payload'], $payload) && (!isset($paramsExecution['payload_hash']) || $paramsExecution['payload_hash'] === '' || self::isSameClickValue(md5($reply['content']['name']), $paramsExecution['payload_hash']))) {
                     return $returnAll == false ? $reply['content']['name'] : $reply['content'];
                 }
             }
@@ -1766,7 +1779,7 @@ class erLhcoreClassGenericBotWorkflow {
             foreach ($metaData['content']['list']['items'] as $item) {
                 if (isset($item['buttons'])){
                     foreach ($item['buttons'] as $reply){
-                        if ($reply['content']['payload'] == $payload && (!isset($paramsExecution['payload_hash']) || $paramsExecution['payload_hash'] == '' || md5($reply['content']['name']) == $paramsExecution['payload_hash'])) {
+                        if (self::isSameClickValue($reply['content']['payload'], $payload) && (!isset($paramsExecution['payload_hash']) || $paramsExecution['payload_hash'] === '' || self::isSameClickValue(md5($reply['content']['name']), $paramsExecution['payload_hash']))) {
                             return $returnAll == false ? $reply['content']['name'] : $reply['content'];
                         }
                     }
@@ -1776,7 +1789,7 @@ class erLhcoreClassGenericBotWorkflow {
             foreach ($metaData['content']['generic']['items'] as $item) {
                 if (isset($item['buttons'])) {
                     foreach ($item['buttons'] as $reply) {
-                        if ($reply['content']['payload'] == $payload && (!isset($paramsExecution['payload_hash']) || $paramsExecution['payload_hash'] == '' || md5($reply['content']['name']) == $paramsExecution['payload_hash'])) {
+                        if (self::isSameClickValue($reply['content']['payload'], $payload) && (!isset($paramsExecution['payload_hash']) || $paramsExecution['payload_hash'] === '' || self::isSameClickValue(md5($reply['content']['name']), $paramsExecution['payload_hash']))) {
                             return $returnAll == false ? $reply['content']['name'] : $reply['content'];
                         }
                     }
@@ -2206,7 +2219,7 @@ class erLhcoreClassGenericBotWorkflow {
         if (isset($metaData['content']['dropdown'])) {
             $options = call_user_func_array($metaData['content']['dropdown']['provider_dropdown'], array());
             foreach ($options as $option) {
-                if ($option->{$metaData['content']['dropdown']['provider_id']} == $payload) {
+                if (self::isSameClickValue($option->{$metaData['content']['dropdown']['provider_id']}, $payload)) {
                     return $option->{$metaData['content']['dropdown']['provider_name']};
                 }
             }

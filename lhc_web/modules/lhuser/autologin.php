@@ -42,7 +42,7 @@ if ($instance->SiteAccess != 'site_admin') {
 
 $data = erLhcoreClassModelChatConfig::fetch('autologin_data')->data;
 
-if ($data['enabled'] == 1) {
+if ($data['enabled'] == 1 && erLhcoreClassUserUtils::isAutologinSecretValid($data['secret_hash'])) {
     
     $dataRequest = array(
         'r' => base64_decode(rawurldecode($Params['user_parameters_unordered']['r'])),

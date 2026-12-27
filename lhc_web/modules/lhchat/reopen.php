@@ -39,7 +39,7 @@ if (isset($Params['user_parameters_unordered']['theme']) && ($themeId = erLhcore
 
 try {
 	$chat = erLhcoreClassChat::getSession()->load( 'erLhcoreClassModelChat', $Params['user_parameters']['chat_id']);
-	if ($chat->hash == $Params['user_parameters']['hash'] && erLhcoreClassChat::canReopen($chat,true) )
+	if (erLhcoreClassChat::safeHashEquals($chat->hash, $Params['user_parameters']['hash']) && erLhcoreClassChat::canReopen($chat,true) )
 	{	
 	    // Is IP blocked directly?
 	    if (erLhcoreClassModelChatBlockedUser::getCount(array('filter' => array('ip' => erLhcoreClassIPDetect::getIP()))) > 0) {

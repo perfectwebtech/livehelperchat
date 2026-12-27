@@ -665,8 +665,14 @@ class erLhcoreClassModule{
             self::attatchExtensionListeners();
         }
 
-        self::$currentModuleName = preg_replace('/[^a-zA-Z0-9\-_]/', '', (string)$url->getParam( 'module' ));
-        self::$currentView = preg_replace('/[^a-zA-Z0-9\-_]/', '', (string)$url->getParam( 'function' ));
+        // Names are never "cleaned": /inst.all/ would open /install/ behind the back of web server rules
+        if (preg_match('/[^a-zA-Z0-9\-_]/', (string)$url->getParam( 'module' ) . (string)$url->getParam( 'function' ))) {
+            http_response_code(404);
+            exit;
+        }
+
+        self::$currentModuleName = (string)$url->getParam( 'module' );
+        self::$currentView = (string)$url->getParam( 'function' );
 
         if (self::$currentModuleName == '' || (self::$currentModule = self::getModule(self::$currentModuleName)) === false) {
             $params = $cfg->getOverrideValue('site','default_url');

@@ -19,7 +19,7 @@ $operatorId = 0;
 
 $responseArray = array();
 
-if (is_object($chat) && $chat->hash == $Params['user_parameters']['hash'])
+if (is_object($chat) && erLhcoreClassChat::safeHashEquals($chat->hash, $Params['user_parameters']['hash']))
 {
     $chat->updateIgnoreColumns = array('last_msg_id');
     erLhcoreClassChat::setTimeZoneByChat($chat);

@@ -148,6 +148,63 @@ class erLhcoreClassUserUtils
         return true;
     }
 
+    /**
+     * Autologin links are signed with this secret, so whoever knows it can log in as any operator.
+     * The value every installation starts with is public.
+     */
+    public static function isAutologinSecretValid($secret)
+    {
+        return is_string($secret) && strlen($secret) >= 10 && $secret !== 'please_change_me';
+    }
+
+    /**
+     * Username and password login of the legacy XML API. Same brute-force lock, failed login log and
+     * account disabling as the login form.
+     *
+     * @param mixed $username
+     * @param mixed $password
+     * @return bool
+     */
+    public static function authenticateXmlApi($username, $password)
+    {
+        $username = is_string($username) ? trim($username) : '';
+        $password = is_string($password) ? $password : '';
+
+        if ($username === '' || $password === '') {
+            return false;
+        }
+
+        $ip = erLhcoreClassIPDetect::getIP();
+        $retryAfter = erLhcoreClassLoginThrottle::getRetryAfter($ip, $username);
+
+        if ($retryAfter > 0) {
+            http_response_code(429);
+            header('Retry-After: ' . $retryAfter);
+            return false;
+        }
+
+        if (erLhcoreClassUser::instance()->authenticate($username, $password)) {
+            erLhcoreClassLoginThrottle::recordSuccess($ip, $username);
+            return true;
+        }
+
+        $user = erLhcoreClassModelUser::findOne(array('filterlor' => array('username' => array($username), 'email' => array($username))));
+
+        if ($user instanceof erLhcoreClassModelUser) {
+            erLhcoreClassModelUserLogin::logUserAction(array(
+                'type' => erLhcoreClassModelUserLogin::TYPE_LOGIN_ATTEMPT,
+                'user_id' => $user->id,
+                'msg' => erTranslationClassLhTranslation::getInstance()->getTranslation('user/login','Failed login. XML_CHECK_LOGIN')
+            ));
+
+            erLhcoreClassModelUserLogin::disableIfRequired($user);
+        }
+
+        erLhcoreClassLoginThrottle::recordFailure($ip, $username);
+
+        return false;
+    }
+
     public static function updateStats($userlist)
     {
         $remap = array();

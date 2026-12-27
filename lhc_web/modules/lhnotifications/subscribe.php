@@ -14,7 +14,7 @@ if ((string)$Params['user_parameters_unordered']['hash'] != '' && $subscription 
 
     $chat = erLhcoreClassModelChat::fetch($chatID);
 
-    if ($chat instanceof erLhcoreClassModelChat && $chat->hash == $hash) {
+    if ($chat instanceof erLhcoreClassModelChat && erLhcoreClassChat::safeHashEquals($chat->hash, $hash)) {
 
         $db = ezcDbInstance::get();
 

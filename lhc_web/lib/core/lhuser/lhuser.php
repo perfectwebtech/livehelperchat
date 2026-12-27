@@ -531,7 +531,7 @@ class erLhcoreClassUser{
 
 	   		try {
 	   			$ruser = erLhcoreClassModelUserRemember::fetch($id);
-	   			if ($hash == self::getRememberHash($ruser->user_id, $ruser->id, $salt1, $salt2)){
+	   			if (hash_equals((string)self::getRememberHash($ruser->user_id, $ruser->id, $salt1, $salt2), (string)$hash)){
 	   				$ruser->mtime = time();
 	   				$ruser->updateThis();
 	   				$this->setLoggedUser($ruser->user_id);

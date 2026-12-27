@@ -169,7 +169,7 @@ if ((string)$Params['user_parameters_unordered']['chatprefill'] != '') {
 
 	try {
 		$chatPrefill = erLhcoreClassModelChat::fetch($chatID);
-		if ($chatPrefill->hash == $hash) {
+		if (erLhcoreClassChat::safeHashEquals($chatPrefill->hash, $hash)) {
 			$inputData->chatprefill = $Params['user_parameters_unordered']['chatprefill'];			
 			$inputData->username = $chatPrefill->nick;
 			$inputData->departament_id = $chatPrefill->dep_id;

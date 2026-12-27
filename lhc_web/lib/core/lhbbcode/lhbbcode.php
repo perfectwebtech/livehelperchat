@@ -774,7 +774,9 @@ class erLhcoreClassBBCode
    }
 
    public static function _make_button_action($matches) {
-        $actionRaw = strip_tags(htmlspecialchars_decode($matches[1], ENT_QUOTES));
+        // The payload is appended to the chat/abstractclick/<msg_id>/ URL. With ../../ a visitor could make the
+        // operator's click POST, with a valid CSRF token, to any back office URL.
+        $actionRaw = preg_replace('/[^A-Za-z0-9_\-.:]/', '', strip_tags(htmlspecialchars_decode($matches[1], ENT_QUOTES)));
         $actionJsSafe = strtr($actionRaw, array('\\' => '\\\\', '\'' => '\\\'', "\r" => '', "\n" => ''));
         return "<button type=\"button\" class=\"btn btn-xs text-white fs13 btn-secondary\" onclick=\"lhinst.buttonAction($(this),'" . htmlspecialchars($actionJsSafe, ENT_QUOTES, 'UTF-8') . "')\">" . htmlspecialchars($matches[2], ENT_QUOTES, 'UTF-8', false) . "</button>";
    }

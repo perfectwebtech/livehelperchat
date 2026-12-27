@@ -14,7 +14,8 @@ if (is_numeric($Params['user_parameters_unordered']['inv'])){
 
 $userInstance = erLhcoreClassModelChatOnlineUser::handleRequest(array('message_seen_timeout' => erLhcoreClassModelChatConfig::fetch('message_seen_timeout')->current_value, 'check_message_operator' => $checkMessage, 'vid' => (string)$Params['user_parameters_unordered']['vid']));
 
-if (is_numeric($Params['user_parameters_unordered']['inv'])) {
+// Only an invitation this visitor was offered, not any id
+if ($userInstance instanceof erLhcoreClassModelChatOnlineUser && $userInstance->canShowInvitation($Params['user_parameters_unordered']['inv'])) {
     erLhAbstractModelProactiveChatInvitation::setInvitation($userInstance, (int)$Params['user_parameters_unordered']['inv']);
 }
 

@@ -271,7 +271,7 @@ class erLhcoreClassGenericBotActionRestapi
             $hash = $parts[1];
             try {
                 $file = erLhcoreClassModelChatFile::fetch($fileID);
-                if (is_object($file) && $hash == $file->security_hash) {
+                if (is_object($file) && erLhcoreClassChat::safeHashEquals($file->security_hash, $hash)) {
 
                     $url = erLhcoreClassSystem::getHost() . erLhcoreClassDesign::baseurldirect('file/downloadfile') . "/{$file->id}/{$hash}";;
 

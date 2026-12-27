@@ -11,7 +11,7 @@ try {
         throw new Exception('Export hash is empty or too short!');
     }
 
-	if ( sha1('getcount'.$hashSecret) == $hash ) {
+	if ( erLhcoreClassChat::safeHashEquals(sha1('getcount'.$hashSecret), $hash) ) {
 
 		$filter = array();
 

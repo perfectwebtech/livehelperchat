@@ -37,7 +37,7 @@ try {
 
     $chat = erLhcoreClassChat::getSession()->load( 'erLhcoreClassModelChat', $Params['user_parameters']['chat_id']);
 
-    if ($chat->hash == $Params['user_parameters']['hash'])
+    if (erLhcoreClassChat::safeHashEquals($chat->hash, $Params['user_parameters']['hash']))
     {
         $tpl->set('chat_id',$Params['user_parameters']['chat_id']);
         $tpl->set('hash',$Params['user_parameters']['hash']);

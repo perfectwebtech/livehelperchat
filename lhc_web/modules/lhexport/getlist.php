@@ -11,7 +11,7 @@ try {
         throw new Exception('Export hash is empty or too short!');
     }
 
-	if ( sha1('getlist'.$hashSecret) == $hash ) {
+	if ( erLhcoreClassChat::safeHashEquals(sha1('getlist'.$hashSecret), $hash) ) {
 
 		erLhcoreClassAuditTrail::record(erLhcoreClassAuditTrail::CATEGORY_CHAT_EXPORT, 'api_list', array('format' => $format, 'params' => $Params['user_parameters_unordered']));
 

@@ -36,7 +36,7 @@ if ($Params['user_parameters_unordered']['hash'] != '' || $Params['user_paramete
 			$chat = false;
 		}
 
-		if ( (($checkHash == true && $chat !== false && $chat->hash == $hash) || $checkHash == false) && ( is_object($vid) || ($chat !== false && $chat->status == erLhcoreClassModelChat::STATUS_PENDING_CHAT || $chat->status == erLhcoreClassModelChat::STATUS_ACTIVE_CHAT))) {
+		if ( (($checkHash == true && $chat !== false && erLhcoreClassChat::safeHashEquals($chat->hash, $hash)) || $checkHash == false) && ( is_object($vid) || ($chat !== false && $chat->status == erLhcoreClassModelChat::STATUS_PENDING_CHAT || $chat->status == erLhcoreClassModelChat::STATUS_ACTIVE_CHAT))) {
             if ($chat !== false) {
                 $instance = erLhcoreClassCoBrowse::getBrowseInstance($chat);
             } else {

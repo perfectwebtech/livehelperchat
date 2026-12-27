@@ -305,6 +305,27 @@ class erLhcoreClassFileUpload extends UploadHandler
         return false;
     }
 
+    /**
+     * Cleans a file name supplied by a visitor, a webhook or an API client: no HTML, quotes, path
+     * separators or control characters.
+     */
+    public static function sanitizeUploadName($name, $maxLength = 250)
+    {
+        // Encoded payloads (&lt; &#47;) are cleaned as well, invalid UTF-8 is dropped
+        $name = html_entity_decode((string)$name, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $name = strip_tags(mb_convert_encoding($name, 'UTF-8', 'UTF-8'));
+        $name = (string)preg_replace('/[\x00-\x1F\x7F<>"\'`\\\\\/:*?|{}]/u', '', $name);
+        $name = trim((string)preg_replace('/\s+/u', ' ', $name));
+        $name = rtrim((string)preg_replace('/\.{2,}/', '.', $name), '. ');
+
+        // The end is kept, it holds the extension
+        if (mb_strlen($name) > $maxLength) {
+            $name = trim(mb_substr($name, -$maxLength));
+        }
+
+        return $name === '' || $name[0] === '.' ? 'file' . $name : $name;
+    }
+
     public static function removeRecursiveIfEmpty($basePath, $removePath)
     {
         $removePath = trim($removePath, '/');
