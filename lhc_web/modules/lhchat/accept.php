@@ -3,7 +3,7 @@
 $cfgSite = erConfigClassLhConfig::getInstance();
 $secretHash = $cfgSite->getSetting( 'site', 'secrethash' );
 
-if ($Params['user_parameters']['validation_hash'] == sha1(sha1($Params['user_parameters']['email'].$secretHash).$secretHash)) {
+if (erLhcoreClassChat::safeHashEquals(sha1(sha1($Params['user_parameters']['email'].$secretHash).$secretHash), $Params['user_parameters']['validation_hash'])) {
 	$accept = erLhcoreClassModelChatAccept::fetchByHash($Params['user_parameters']['hash']);
 	if ($accept !== false) {						
 		$chat_id = $accept->chat_id;			

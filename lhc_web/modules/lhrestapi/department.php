@@ -46,6 +46,8 @@ try
             throw new Exception('Department could not be found!');
         }
 
+        erLhcoreClassRestAPIHandler::validateDepartmentAccess($dep->id);
+
         erLhcoreClassRestAPIHandler::outputResponse(array('error' => false, 'result' => $dep));
         exit;
 
@@ -60,20 +62,24 @@ try
             throw new Exception('Department could not be found!');
         }
 
+        erLhcoreClassRestAPIHandler::validateDepartmentAccess($dep->id);
+
     } elseif ($_SERVER['REQUEST_METHOD'] == 'DELETE') {
         $dep = erLhcoreClassModelDepartament::fetch((int)$Params['user_parameters']['id']);
         if (!($dep instanceof erLhcoreClassModelDepartament)) {
             throw new Exception('Department could not be found!');
         }
 
+        erLhcoreClassRestAPIHandler::validateDepartmentAccess($dep->id);
+
         if (!erLhcoreClassRestAPIHandler::hasAccessTo('lhdepartment', 'delete')) {
             throw new Exception('You do not have permission. `lhdepartment`, `delete` is required.');
         }
 
-        if ($dep->can_delete = true) {
+        if ($dep->id != 1 && $dep->can_delete == true) {
             $dep->removeThis();
         } else {
-            throw new Exception('You can not delete department because he has a chats!');
+            throw new Exception('You can not delete department because it has chats or is the default one!');
         }
 
         erLhcoreClassRestAPIHandler::outputResponse(array('error' => false,'result' => true));
@@ -115,7 +121,7 @@ try
     );
 
 } catch (Exception $e) {
-    http_response_code(400);
+    if (http_response_code() === 200) { http_response_code(400); } // keep 401/403 set by the validator
     echo erLhcoreClassRestAPIHandler::outputResponse(array(
         'error' => true,
         'result' => $e->getMessage()

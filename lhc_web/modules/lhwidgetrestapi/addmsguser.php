@@ -7,7 +7,12 @@ $payload = json_decode(file_get_contents('php://input'),true);
 
 $r = '';
 
-if (isset($payload['msg']) && trim($payload['msg']) != '' && trim(str_replace('[[msgitm]]', '',$payload['msg'])) != '' && mb_strlen($payload['msg']) < (int)erLhcoreClassModelChatConfig::fetch('max_message_length')->current_value)
+// The message has to be a text, JSON can hold any type
+if (isset($payload['msg']) && (is_int($payload['msg']) || is_float($payload['msg']))) {
+    $payload['msg'] = (string)$payload['msg'];
+}
+
+if (isset($payload['msg']) && is_string($payload['msg']) && trim($payload['msg']) != '' && trim(str_replace('[[msgitm]]', '',$payload['msg'])) != '' && mb_strlen($payload['msg']) < (int)erLhcoreClassModelChatConfig::fetch('max_message_length')->current_value)
 {
     try {
         $db = ezcDbInstance::get();
@@ -29,9 +34,9 @@ if (isset($payload['msg']) && trim($payload['msg']) != '' && trim(str_replace('[
 
         erLhcoreClassChatEventDispatcher::getInstance()->dispatch('chat.validstatus_chat',array('chat' => & $chat, 'valid_statuses' => & $validStatuses));
 
-        if ($chat->hash === $payload['hash'] && (in_array($chat->status,$validStatuses)) && !in_array($chat->status_sub, array(erLhcoreClassModelChat::STATUS_SUB_SURVEY_COMPLETED, erLhcoreClassModelChat::STATUS_SUB_USER_CLOSED_CHAT, erLhcoreClassModelChat::STATUS_SUB_SURVEY_SHOW, erLhcoreClassModelChat::STATUS_SUB_CONTACT_FORM))) // Allow add messages only if chat is active
+        if (erLhcoreClassChat::safeHashEquals($chat->hash, $payload['hash']) && (in_array($chat->status,$validStatuses)) && !in_array($chat->status_sub, array(erLhcoreClassModelChat::STATUS_SUB_SURVEY_COMPLETED, erLhcoreClassModelChat::STATUS_SUB_USER_CLOSED_CHAT, erLhcoreClassModelChat::STATUS_SUB_SURVEY_SHOW, erLhcoreClassModelChat::STATUS_SUB_CONTACT_FORM))) // Allow add messages only if chat is active
         {
-            $msgText = preg_replace('/\[html\](.*?)\[\/html\]/ms','',$payload['msg']);
+            $msgText = erLhcoreClassChatValidator::stripHtmlBBCode($payload['msg']);
 
             $messagesToStore = explode('[[msgitm]]', trim($msgText));
 

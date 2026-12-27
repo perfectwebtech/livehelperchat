@@ -3,7 +3,7 @@
 header ( 'content-type: application/json; charset=utf-8' );
 
 $currentUser = erLhcoreClassUser::instance();
-if (!$currentUser->isLogged() && !$currentUser->authenticate($_POST['username'],$_POST['password']))
+if (!$currentUser->isLogged() && !erLhcoreClassUserUtils::authenticateXmlApi(isset($_POST['username']) ? $_POST['username'] : '', isset($_POST['password']) ? $_POST['password'] : ''))
 {
     exit;
 }

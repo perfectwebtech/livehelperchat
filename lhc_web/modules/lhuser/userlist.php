@@ -36,6 +36,12 @@ if ($Params['user_parameters_unordered']['export'] == 'quick_actions' && erLhcor
 
     if (ezcInputForm::hasPostData()) {
 
+        $csrfToken = $_SERVER['HTTP_X_CSRFTOKEN'] ?? ($_POST['csfr_token'] ?? '');
+        if ($csrfToken === '' || !$currentUser->validateCSFRToken($csrfToken)) {
+            http_response_code(403);
+            die('Invalid CSRF Token');
+        }
+
         if (isset($_POST['disable_operators']) && $_POST['disable_operators'] == 'on') {
             $q = ezcDbInstance::get()->createUpdateQuery();
             $conditions = erLhcoreClassModelUser::getConditions($filterParams['filter'], $q);

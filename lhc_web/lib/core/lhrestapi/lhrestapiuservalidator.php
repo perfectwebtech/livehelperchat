@@ -345,6 +345,142 @@ class erLhcoreClassRestAPIUserValidator
         return $Errors;
     }
 
+    /**
+     * `lhuser` permission an operator needs to change this attribute of the own account, as in the back office
+     */
+    private static $ownAccountPermissions = array(
+        'username' => 'change_core_attributes',
+        'email' => 'change_core_attributes',
+        'password' => 'change_core_attributes',
+        'name' => 'change_name_surname',
+        'surname' => 'change_name_surname',
+        'chat_nickname' => 'change_chat_nickname',
+        'job_title' => 'change_job_title',
+        'invisible_mode' => 'changevisibility',
+        'rec_per_req' => 'receivepermissionrequest',
+        'skype' => 'changeskypenick',
+        'always_on' => 'changealwaysonline',
+        'auto_accept' => 'allowtochoosependingmode',
+        'max_active_chats' => 'allowtochoosependingmode',
+        'exclude_autoasign' => 'allowtochoosependingmode',
+        'disabled' => 'edituser',
+    );
+
+    /**
+     * Attributes and assignments before the change. Call it before validateUser(), which modifies the user.
+     */
+    public static function getPreviousState(erLhcoreClassModelUser $user)
+    {
+        if ($user->id == null) {
+            return array('attributes' => array(), 'all_departments' => false, 'departments' => array(), 'departments_read' => array(), 'department_groups' => array(), 'user_groups' => array());
+        }
+
+        $attributes = array();
+        foreach (self::$ownAccountPermissions as $attribute => $permission) {
+            $attributes[$attribute] = $user->{$attribute};
+        }
+
+        return array(
+            'attributes' => $attributes,
+            'all_departments' => $user->all_departments == 1,
+            'departments' => erLhcoreClassUserDep::getUserDepartamentsIndividual($user->id),
+            'departments_read' => erLhcoreClassUserDep::getUserDepartamentsIndividual($user->id, true),
+            'department_groups' => erLhcoreClassModelDepartamentGroupUser::getUserGroupsIds($user->id),
+            'user_groups' => $user->user_groups_id
+        );
+    }
+
+    /**
+     * Is the API user allowed to make the changes validateUser() has set. The same permissions as in the back
+     * office. Final values are compared with the previous ones, so sending the present values back is fine.
+     *
+     * @return array errors
+     */
+    public static function validateChangesPermissions(erLhcoreClassModelUser $user, array $previous, array $payload = array())
+    {
+        $Errors = array();
+
+        $can = function ($function) {
+            return erLhcoreClassRestAPIHandler::hasAccessTo('lhuser', $function) === true;
+        };
+
+        // Invalid values become 0, and department 0 means all departments
+        $ids = function ($items) {
+            return array_unique(array_map(function ($item) { return is_scalar($item) ? (int)$item : 0; }, (array)$items));
+        };
+
+        $changed = function ($before, $after) {
+            return array_merge(array_diff($before, $after), array_diff($after, $before));
+        };
+
+        $apiUserId = erLhcoreClassRestAPIHandler::getUserId();
+        $isSelf = $user->id != null && $user->id == $apiUserId;
+        $isEditor = $user->id == null || $can('edituser');
+
+        if (!$isEditor) {
+            foreach (self::$ownAccountPermissions as $attribute => $permission) {
+                if ((string)$user->{$attribute} !== (string)$previous['attributes'][$attribute] && !$can($permission)) {
+                    $Errors[] = 'You do not have permission to change `' . $attribute . '`. `lhuser`, `' . $permission . '` is required.';
+                }
+            }
+
+            if (!empty($payload['image']) && !$can('changephoto')) {
+                $Errors[] = 'You do not have permission to change `image`. `lhuser`, `changephoto` is required.';
+            }
+
+            if (!empty($changed($ids($previous['user_groups']), $ids($user->user_groups_id)))) {
+                $Errors[] = 'You do not have permission to change user groups. `lhuser`, `edituser` is required.';
+            }
+        }
+
+        $departments = isset($user->departments_ids_array) ? $ids($user->departments_ids_array) : null;
+        $allDepartments = $user->all_departments == 1 || ($departments !== null && in_array(0, $departments, true));
+
+        if ($allDepartments !== $previous['all_departments'] &&
+            !($isSelf && $can('editdepartaments') && $can('self_all_departments')) &&
+            !($isEditor && $can('edit_all_departments'))
+        ) {
+            $Errors[] = 'You do not have permission to change all departments option. `lhuser`, `' . ($isSelf ? 'self_all_departments' : 'edit_all_departments') . '` is required.';
+        }
+
+        if ($departments !== null) {
+            $read = $ids($user->departments_ids_read_array);
+
+            $changedDepartments = array_diff(array_merge(
+                $changed($ids($previous['departments']), array_diff($departments, $read)),
+                $changed($ids($previous['departments_read']), $read)
+            ), array(0, -1));
+
+            if (!empty($changedDepartments) &&
+                !($isSelf && $can('editdepartaments')) &&
+                !($isEditor && $can('assign_all_department_individual')) &&
+                !($isEditor && $can('assign_to_own_department_individual') && empty(array_diff($changedDepartments, $ids(array_merge(
+                    erLhcoreClassUserDep::getUserDepartamentsIndividual($apiUserId),
+                    erLhcoreClassUserDep::getUserDepartamentsIndividual($apiUserId, true)
+                )))))
+            ) {
+                $Errors[] = 'You do not have permission to change these departments. `lhuser`, `' . ($isSelf ? 'editdepartaments' : 'assign_all_department_individual') . '` is required.';
+            }
+        }
+
+        if (isset($user->department_groups)) {
+            $changedGroups = $changed($ids($previous['department_groups']), $ids($user->department_groups));
+
+            if (!empty($changedGroups) &&
+                !($isSelf && $can('editdepartaments')) &&
+                !($isEditor && $can('assign_all_department_group')) &&
+                !($isEditor && $can('assign_to_own_department_group') && empty(array_diff($changedGroups, $ids(array_merge(
+                    erLhcoreClassModelDepartamentGroupUser::getUserGroupsIds($apiUserId),
+                    erLhcoreClassModelDepartamentGroupUser::getUserGroupsIds($apiUserId, true)
+                )))))
+            ) {
+                $Errors[] = 'You do not have permission to change these departments groups. `lhuser`, `' . ($isSelf ? 'editdepartaments' : 'assign_all_department_group') . '` is required.';
+            }
+        }
+
+        return $Errors;
+    }
+
     public static function validateOperatorPhotoPayload(& $userData, $params = array()) {
         $Errors = false;
 

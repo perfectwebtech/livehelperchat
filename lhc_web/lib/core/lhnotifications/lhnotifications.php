@@ -17,6 +17,61 @@ class erLhcoreClassNotifications {
         return self::$persistentSession;
     }
 
+    /**
+     * Push services of the browsers. The endpoint of a subscription comes from the visitor and the server
+     * sends a request to it, so any other address would let a visitor reach internal services.
+     */
+    const PUSH_HOSTS = array(
+        'fcm.googleapis.com',
+        'android.googleapis.com',
+        '*.push.services.mozilla.com',
+        '*.push.apple.com',
+        '*.notify.windows.com',
+    );
+
+    /**
+     * @param mixed $subscription JSON of the browser's PushSubscription
+     * @param array $extraHosts host names, or *.domain for its subdomains
+     * @return bool
+     */
+    public static function isValidSubscription($subscription, array $extraHosts = array())
+    {
+        $data = is_string($subscription) ? json_decode($subscription, true) : null;
+
+        if (!is_array($data) || !isset($data['endpoint']) || !is_string($data['endpoint']) || preg_match('/[\x00-\x20\x7F\\\\]/', $data['endpoint'])) {
+            return false;
+        }
+
+        $url = parse_url($data['endpoint']);
+
+        if (!is_array($url) || !isset($url['scheme'], $url['host']) || strtolower($url['scheme']) !== 'https' ||
+            isset($url['user']) || isset($url['pass']) || (isset($url['port']) && $url['port'] !== 443)) {
+            return false;
+        }
+
+        $host = strtolower($url['host']);
+
+        foreach (array_merge(self::PUSH_HOSTS, $extraHosts) as $allowed) {
+            $allowed = strtolower(trim((string)$allowed));
+
+            if ($allowed !== '' && ($host === $allowed || (strpos($allowed, '*.') === 0 && strlen($allowed) > 2 && substr($host, -strlen($allowed) + 1) === substr($allowed, 1)))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Additional push services: `site.push_hosts` in settings.ini.php
+     */
+    public static function getExtraPushHosts()
+    {
+        $hosts = erConfigClassLhConfig::getInstance()->getSetting('site', 'push_hosts', false);
+
+        return is_array($hosts) ? $hosts : array();
+    }
+
     public static function validateTestNotification(& $input, $subscriber) {
 
         $definition = array(
@@ -84,6 +139,11 @@ class erLhcoreClassNotifications {
 
     public static function sendNotification($item, $subscriber)
     {
+        // Subscriptions stored before the address was checked
+        if (!self::isValidSubscription($subscriber->params, self::getExtraPushHosts())) {
+            throw new Exception('Unknown push service');
+        }
+
         $messages = array_reverse(erLhcoreClassModelmsg::getList(array('limit' => 4, 'sort' => 'id DESC','filter' => array('chat_id' => $item->id))));
         $messagesContent = '';
         foreach ($messages as $msg ) {
@@ -176,8 +236,13 @@ class erLhcoreClassNotifications {
             $subscriber = erLhcoreClassModelNotificationSubscriber::findOne(array('sort' => 'id DESC', 'filter_custom' => array('`chat_id` = ' . (int)$item->id . ($item->online_user_id > 0 ? ' OR `online_user_id` = ' . (int)$item->online_user_id : ''))));
 
             if ($subscriber instanceof erLhcoreClassModelNotificationSubscriber) {
-                self::sendNotification($item, $subscriber);
-                $stats[] = $item->id;
+                // One broken subscription must not stop the notifications of other visitors
+                try {
+                    self::sendNotification($item, $subscriber);
+                    $stats[] = $item->id;
+                } catch (Exception $e) {
+                    erLhcoreClassLog::write('Push notification for chat ' . (int)$item->id . ' failed: ' . $e->getMessage());
+                }
             }
         }
 

@@ -14,7 +14,7 @@ $chat = erLhcoreClassModelChat::fetch($payload['id']);
 
 erLhcoreClassChatEventDispatcher::getInstance()->dispatch('chat.validstatus_chat',array('chat' => & $chat, 'valid_statuses' => & $validStatuses));
 
-if ($chat->hash === $payload['hash'] && (in_array($chat->status,$validStatuses)) && isset($payload['lng']) && in_array($payload['lng'],erConfigClassLhConfig::getInstance()->getSetting( 'site', 'available_site_access' )))
+if (erLhcoreClassChat::safeHashEquals($chat->hash, $payload['hash']) && (in_array($chat->status,$validStatuses)) && isset($payload['lng']) && in_array($payload['lng'],erConfigClassLhConfig::getInstance()->getSetting( 'site', 'available_site_access' )))
 {
     $settings = erConfigClassLhConfig::getInstance()->getSetting( 'site_access_options', $payload['lng']);
     $chat->chat_locale = $settings['content_language']; // So internal translations will work out of the box

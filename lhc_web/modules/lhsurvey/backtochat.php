@@ -19,7 +19,7 @@ try {
 
     erLhcoreClassChat::setTimeZoneByChat($chat);
 
-    if ($chat->hash == $hash)
+    if (erLhcoreClassChat::safeHashEquals($chat->hash, $hash))
     {
         $survey = erLhAbstractModelSurvey::fetch($Params['user_parameters']['survey']);
         
@@ -78,7 +78,6 @@ try {
     
 } catch(Exception $e) {
    $tpl->setFile('lhchat/errors/chatnotexists.tpl.php');
-   print_r($e);
 }
 
 exit;

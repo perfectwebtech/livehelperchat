@@ -4,6 +4,18 @@ $Module = array( "name" => "System configuration");
 
 $ViewList = array();
 
+// Public health probe, see modules/lhsystem/health.php
+$ViewList['health'] = array(
+    'params' => array(),
+    'uparams' => array('token')
+);
+
+// Prometheus metrics, token protected, see modules/lhsystem/metrics.php
+$ViewList['metrics'] = array(
+    'params' => array(),
+    'uparams' => array('token')
+);
+
 $ViewList['htmlcode'] = array(
     'params' => array(),
     'functions' => array( 'generatejs' )
@@ -64,7 +76,10 @@ $ViewList['languages'] = array(
 $ViewList['update'] = array(
     'params' => array(),
     'uparams' => array('action','scope'),
-    'functions' => array( 'performupdate' )
+    'functions' => array( 'performupdate' ),
+    'csp' => array(
+        'connect_src' => 'https://livehelperchat.com'
+    )
 );
 
 $ViewList['ga'] = array(
@@ -77,11 +92,6 @@ $ViewList['transferconfiguration'] = array(
     'params' => array(),
     'uparams' => array('action'),
     'functions' => array( 'transferconfiguration' )
-);
-
-$ViewList['autodbupdate'] = array(
-    'params' => array('hash'),
-    'uparams' => array()
 );
 
 $ViewList['singlesetting'] = array(

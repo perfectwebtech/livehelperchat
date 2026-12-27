@@ -124,7 +124,8 @@ if (empty($Errors)) {
             $chat->referrer = '';
         }
     }
-    $chat->session_referrer = isset($requestPayload['fields']['r']) ? $requestPayload['fields']['r'] : '';
+    $chat->referrer = erLhcoreClassChatValidator::sanitizeUrl($chat->referrer);
+    $chat->session_referrer = erLhcoreClassChatValidator::sanitizeUrl(isset($requestPayload['fields']['r']) ? $requestPayload['fields']['r'] : '');
 
     if (isset($restAPI) && isset($requestPayload['chat_variables']) && is_array($requestPayload['chat_variables'])) {
         $chat_variables_array = $chat->chat_variables_array;
@@ -152,14 +153,8 @@ if (empty($Errors)) {
         $db = ezcDbInstance::get();
         $db->beginTransaction();
 
-        // Reopen old chat if enabled
-        if ( erLhcoreClassModelChatConfig::fetch('track_online_visitors')->current_value == 1 && $inputData->vid != '' && erLhcoreClassModelChatConfig::fetch('reopen_chat_enabled')->current_value == 1 && ($onlineUser = erLhcoreClassModelChatOnlineUser::fetchByVid($inputData->vid)) instanceof erLhcoreClassModelChatOnlineUser ) {
-            erLhcoreClassChat::reopenChatWidgetV2($onlineUser, $chat, array(
-                'open_closed_chat_timeout' => erLhcoreClassModelChatConfig::fetch('open_closed_chat_timeout')->current_value,
-                'reopen_closed' => erLhcoreClassModelChatConfig::fetch('allow_reopen_closed')->current_value
-            ));
-        }
-
+        // Always a new chat. Reopening the visitor's previous chat by `vid` handed that chat, its
+        // transcript and a fresh hash to anyone who knew the `vid`.
         $chat->saveThis();
 
         if (isset($restAPI) && isset($requestPayload['messages']) && is_array($requestPayload['messages'])) {
@@ -186,7 +181,9 @@ if (empty($Errors)) {
 
             if ($userInstance !== false) {
 
-                if (isset($requestPayload['invitation_id']) && is_numeric($requestPayload['invitation_id'])) {
+                // Only an invitation this visitor was offered. An arbitrary id put the text of that
+                // invitation into the chat and executed its bot trigger.
+                if (isset($requestPayload['invitation_id']) && $userInstance->canShowInvitation($requestPayload['invitation_id'])) {
                     $chat->invitation_id = (int)$requestPayload['invitation_id'];
 
                     $onlineAttrSystem = $userInstance->online_attr_system_array;
@@ -494,7 +491,7 @@ if (empty($Errors)) {
         'chatData' => array (
             'id' => $chat->id,
             'hash' => $chat->hash,
-            'lmsg_id' => (is_numeric($chat->old_last_msg_id) ? $chat->old_last_msg_id : 0)
+            'lmsg_id' => 0
         )
     );
 

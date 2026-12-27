@@ -13,7 +13,7 @@ $autologinConfiguration = false;
 
 if (isset($data['autologin_options'])) {
     foreach ($data['autologin_options'] as $loginData) {
-        if ($loginData['secret_hash'] != '' && $loginData['secret_hash'] == $hash && $loginData['ip'] != '' && erLhcoreClassIPDetect::isIgnored(erLhcoreClassIPDetect::getIP(),explode(',',$loginData['ip']))) {
+        if ($loginData['secret_hash'] != '' && erLhcoreClassChat::safeHashEquals($loginData['secret_hash'], $hash) && $loginData['ip'] != '' && erLhcoreClassIPDetect::isIgnored(erLhcoreClassIPDetect::getIP(),explode(',',$loginData['ip']))) {
             $autologinConfiguration = $loginData;
             break;
         }
@@ -28,6 +28,11 @@ if (is_array($autologinConfiguration)) {
     }
 
     if ($userToLogin instanceof erLhcoreClassModelUser) {
+
+        $userToLogin->force_logout = 0;
+        $userToLogin->llogin = time();
+        $userToLogin->updateThis(['update' => ['force_logout','llogin']]);
+
         erLhcoreClassUser::instance()->setLoggedUser($userToLogin->id);
         header('Location: ' .erLhcoreClassDesign::baseurldirect($autologinConfiguration['site_access']). '/' . $autologinConfiguration['url'] );
         exit;

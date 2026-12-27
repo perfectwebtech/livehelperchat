@@ -1,5 +1,6 @@
 <?php
 
+#[\AllowDynamicProperties]
 class erLhcoreClassModelChatFile {
 
    use erLhcoreClassDBTrait;
@@ -34,6 +35,18 @@ class erLhcoreClassModelChatFile {
    		foreach (self::getList(array('filter' => array('chat_id' => $chat_id))) as $file) {
    			$file->removeThis();
    		}
+   }
+
+   public function beforeSave($params = array())
+   {
+       $this->extension = substr(strtolower(preg_replace('/[^a-zA-Z0-9]/', '', (string)$this->extension)), 0, 10);
+       $this->upload_name = erLhcoreClassFileUpload::sanitizeUploadName($this->upload_name);
+   }
+
+   public function beforeUpdate($params = array())
+   {
+       $this->extension = substr(strtolower(preg_replace('/[^a-zA-Z0-9]/', '', (string)$this->extension)), 0, 10);
+       $this->upload_name = erLhcoreClassFileUpload::sanitizeUploadName($this->upload_name);
    }
 
    public function beforeRemove()

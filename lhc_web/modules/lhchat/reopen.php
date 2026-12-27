@@ -39,11 +39,11 @@ if (isset($Params['user_parameters_unordered']['theme']) && ($themeId = erLhcore
 
 try {
 	$chat = erLhcoreClassChat::getSession()->load( 'erLhcoreClassModelChat', $Params['user_parameters']['chat_id']);
-	if ($chat->hash == $Params['user_parameters']['hash'] && erLhcoreClassChat::canReopen($chat,true) )
+	if (erLhcoreClassChat::safeHashEquals($chat->hash, $Params['user_parameters']['hash']) && erLhcoreClassChat::canReopen($chat,true) )
 	{	
 	    // Is IP blocked directly?
 	    if (erLhcoreClassModelChatBlockedUser::getCount(array('filter' => array('ip' => erLhcoreClassIPDetect::getIP()))) > 0) {
-	        header('Location: ' . $_SERVER['HTTP_REFERER']);
+	        header('Location: ' . erLhcoreClassChatValidator::getSafeReferer());
 		    exit;
 	    }
 	    
@@ -53,7 +53,7 @@ try {
 	    $ignorable_ip = erLhcoreClassModelChatConfig::fetch('banned_ip_range')->current_value;
 
 	    if ( $ignorable_ip != '' && erLhcoreClassIPDetect::isIgnored(erLhcoreClassIPDetect::getIP(),explode(',',$ignorable_ip))) {
-	        header('Location: ' . $_SERVER['HTTP_REFERER']);
+	        header('Location: ' . erLhcoreClassChatValidator::getSafeReferer());
 		    exit;
 	    }	    
 	    
@@ -88,12 +88,12 @@ try {
 			exit;
 		}
 	} else {
-		header('Location: ' . $_SERVER['HTTP_REFERER']);
+		header('Location: ' . erLhcoreClassChatValidator::getSafeReferer());
 		exit;
 	}
 
 } catch(Exception $e) {
-   header('Location: ' . $_SERVER['HTTP_REFERER']);
+   header('Location: ' . erLhcoreClassChatValidator::getSafeReferer());
    exit;
 }
 exit;

@@ -70,6 +70,9 @@ class erConfigClassLhCacheConfig
     	if (is_array($this->conf) ) {
             $fileName = 'cache/cacheconfig/settings.ini.new.' . microtime() . rand(0,1000) . '.php';
 	        file_put_contents($fileName,"<?php\n return ".var_export($this->conf,true).";\n?>",LOCK_EX);
+	        if (function_exists('opcache_invalidate')) {
+	            @opcache_invalidate($fileName, true);
+	        }
 	        // Atomic operation
             if (file_exists($fileName)) {
                 @rename($fileName,'cache/cacheconfig/settings.ini.php');

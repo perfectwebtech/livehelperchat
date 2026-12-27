@@ -8,13 +8,13 @@ if (isset($_POST['data'])) {
     $subscription = json_decode(file_get_contents('php://input'),true)['data'];
 }
 
-if ((string)$Params['user_parameters_unordered']['hash'] != '' && $subscription != '') {
+if ((string)$Params['user_parameters_unordered']['hash'] != '' && erLhcoreClassNotifications::isValidSubscription($subscription, erLhcoreClassNotifications::getExtraPushHosts())) {
 
     list($chatID,$hash) = explode('_',$Params['user_parameters_unordered']['hash']);
 
     $chat = erLhcoreClassModelChat::fetch($chatID);
 
-    if ($chat instanceof erLhcoreClassModelChat && $chat->hash == $hash) {
+    if ($chat instanceof erLhcoreClassModelChat && erLhcoreClassChat::safeHashEquals($chat->hash, $hash)) {
 
         $db = ezcDbInstance::get();
 

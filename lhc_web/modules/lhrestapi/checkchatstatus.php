@@ -44,7 +44,7 @@ try {
 
     $chat = erLhcoreClassModelChat::fetch($chat_id);
 
-    if ($chat->hash === $hash) {
+    if (erLhcoreClassChat::safeHashEquals($chat->hash, $hash)) {
 
     	// Main unasnwered chats callback
     	if ( $chat->na_cb_executed == 0 && $chat->status == erLhcoreClassModelChat::STATUS_PENDING_CHAT && erLhcoreClassModelChatConfig::fetch('run_unaswered_chat_workflow')->current_value > 0) {    		

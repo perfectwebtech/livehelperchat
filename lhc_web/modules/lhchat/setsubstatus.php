@@ -1,5 +1,7 @@
 <?php
 
+erLhcoreClassUserUtils::denyCrossSiteRequest();
+
 // Set new chat owner
 $currentUser = erLhcoreClassUser::instance();
 $currentUser->getUserID();

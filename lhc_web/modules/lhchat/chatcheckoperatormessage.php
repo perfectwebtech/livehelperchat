@@ -92,7 +92,17 @@ if ( $ignorable_ip == '' || !erLhcoreClassIPDetect::isIgnored(erLhcoreClassIPDet
 		     $tpl->set('dynamic_processed',is_array($Params['user_parameters_unordered']['dyn']) ? $Params['user_parameters_unordered']['dyn'] : array());
 		     $tpl->set('dynamic',$dynamic);
 		     $tpl->set('dynamic_everytime',$dynamicEverytime);
-		     $tpl->set('dynamic_invitation', erLhcoreClassModelChatOnlineUser::getDynamicInvitation(array('online_user' => $userInstance, 'tag' => isset($_GET['tag']) ? $_GET['tag'] : false)));
+		     $dynamicInvitations = erLhcoreClassModelChatOnlineUser::getDynamicInvitation(array('online_user' => $userInstance, 'tag' => isset($_GET['tag']) ? $_GET['tag'] : false));
+		     $tpl->set('dynamic_invitation', $dynamicInvitations);
+
+		     // `readoperatormessage` shows only invitations offered here or assigned by the server
+		     $offeredInvitations = array();
+		     foreach ($dynamicInvitations as $dynamicInvitation) {
+		         $offeredInvitations[] = $dynamicInvitation->id;
+		     }
+		     if (!empty($offeredInvitations) && $userInstance->rememberOfferedInvitations($offeredInvitations)) {
+		         $userInstance->updateThis(array('update' => array('online_attr_system')));
+		     }
 		}
 
         if ((int)$Params['user_parameters_unordered']['count_page'] == 1) {

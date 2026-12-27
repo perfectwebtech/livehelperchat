@@ -13,7 +13,7 @@ $ott = '';
 $LastMessageID = 0;
 $userOwner = 'true';
 
-if (is_object($chat) && $chat->hash == $Params['user_parameters']['hash'])
+if (is_object($chat) && erLhcoreClassChat::safeHashEquals($chat->hash, $Params['user_parameters']['hash']))
 {
 
 	// Check for new messages only if chat last message id is greater than user last message id

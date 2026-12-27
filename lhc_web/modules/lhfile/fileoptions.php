@@ -4,6 +4,13 @@ erLhcoreClassRestAPIHandler::setHeaders();
 
 $chat = erLhcoreClassModelChat::fetch($Params['user_parameters']['chat_id']);
 
+// The hash is the secret of the chat, so it is returned only to someone who already has it
+if (!($chat instanceof erLhcoreClassModelChat) || !erLhcoreClassChat::safeHashEquals($chat->hash, $Params['user_parameters']['hash'])) {
+    http_response_code(403);
+    echo json_encode(['error' => true]);
+    exit;
+}
+
 $fileData = (array)erLhcoreClassModelChatConfig::fetch('file_configuration')->data;
 
 echo json_encode([

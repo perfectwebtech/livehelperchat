@@ -101,6 +101,7 @@
         </div>
         <datalist id="category_list" autocomplete="new-password">
             <option value="js">js</option>
+            <option value="csp">CSP violations</option>
             <option value="block">block</option>
             <option value="cronjob_exception">cronjob_exception</option>
             <option value="cronjob_fatal">cronjob_fatal</option>
@@ -120,6 +121,7 @@
             <option value="CannedMsg">CannedMsg</option>
             <option value="CannedMsgDelete">CannedMsgDelete</option>
             <option value="ChatConfig">ChatConfig</option>
+            <option value="AI">AI - AI assistant requests and settings</option>
             <?php include(erLhcoreClassDesign::designtpl('lhabstract/filter/audit/category_list_multiinclude.tpl.php'));?>
         </datalist>
     </div>

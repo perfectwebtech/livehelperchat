@@ -1,8 +1,15 @@
 <?php
 
+/**
+ * @property array $online_attr_system_array
+ */
+#[\AllowDynamicProperties]
 class erLhcoreClassModelChatOnlineUser
 {
     use erLhcoreClassDBTrait;
+
+    // Offered invitations remembered per visit
+    const OFFERED_INVITATIONS_LIMIT = 50;
 
     public static $dbTable = 'lh_chat_online_user';
 
@@ -386,8 +393,58 @@ class erLhcoreClassModelChatOnlineUser
         }
     }
 
-    public static function executeRequest($url, $headers = [])
+    /**
+     * Validates that URL is http/https and points to a public destination.
+     * Returns pin entry (host:port:ip) for CURLOPT_RESOLVE so the validated IP is used.
+     */
+    private static function validateRequestUrl($url)
     {
+        $urlParts = parse_url($url);
+
+        if (!is_array($urlParts) || !isset($urlParts['scheme']) || !in_array(strtolower($urlParts['scheme']), ['http','https'])) {
+            throw new \Exception('Only HTTP/HTTPS are supported!');
+        }
+
+        $host = $urlParts['host'] ?? '';
+        $port = isset($urlParts['port']) ? (int)$urlParts['port'] : (strtolower($urlParts['scheme']) === 'https' ? 443 : 80);
+
+        if ($host === '' || strtolower($host) === 'localhost') {
+            throw new \Exception('Blocked: private destination');
+        }
+
+        // Literal IPs are validated as-is; hostnames are resolved once
+        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+            $resolvedIp = $host;
+        } else {
+            $resolvedIp = gethostbyname($host);
+
+            if ($resolvedIp === $host || filter_var($resolvedIp, FILTER_VALIDATE_IP) === false) {
+                throw new \Exception('Blocked: unresolvable host');
+            }
+        }
+
+        if (filter_var($resolvedIp, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+            throw new \Exception('Blocked: private/reserved IP');
+        }
+
+        return $host . ':' . $port . ':' . $resolvedIp;
+    }
+
+    public static function executeRequest($url, $headers = [], $paramsExecution = [])
+    {
+        $urlParts = parse_url($url);
+
+        if (!is_array($urlParts) || !isset($urlParts['scheme']) || !in_array(strtolower($urlParts['scheme']), ['http','https'])) {
+            throw new \Exception('Only HTTP/HTTPS are supported!');
+        }
+
+        $denyLocal = isset($paramsExecution['deny_local']) && $paramsExecution['deny_local'] === true;
+
+        // Resolve hostname and reject private/loopback destinations
+        if ($denyLocal === true) {
+            $pinEntry = self::validateRequestUrl($url);
+        }
+
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_URL, $url);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
@@ -396,11 +453,44 @@ class erLhcoreClassModelChatOnlineUser
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
         curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
         curl_setopt($ch, CURLOPT_USERAGENT, 'curl/7.29.0');
-        @curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true); // Some hostings produces wargning...
+
+        if ($denyLocal === true) {
+            // Pin DNS to the validated IP to prevent DNS rebinding / multi-record bypass
+            curl_setopt($ch, CURLOPT_RESOLVE, [$pinEntry]);
+        }
+
+        // With deny_local redirects are followed manually below so each destination is validated
+        @curl_setopt($ch, CURLOPT_FOLLOWLOCATION, $denyLocal === false); // Some hostings produces wargning...
         if (!empty($headers)) {
             curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
         }
         $content = curl_exec($ch);
+
+        if ($denyLocal === true) {
+            // Manually handle redirects with SSRF validation
+            $maxRedirects = 5;
+            $redirectCount = 0;
+            $statusCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+
+            while (in_array($statusCode, [301, 302, 303, 307, 308]) && $redirectCount < $maxRedirects) {
+                $redirectUrl = curl_getinfo($ch, CURLINFO_REDIRECT_URL);
+
+                if (empty($redirectUrl)) {
+                    break;
+                }
+
+                // Re-validate redirect URL and pin its resolved IP
+                $pinEntry = self::validateRequestUrl($redirectUrl);
+                curl_setopt($ch, CURLOPT_RESOLVE, [$pinEntry]);
+
+                // Clear headers on redirect so credentials are not sent to another host
+                curl_setopt($ch, CURLOPT_HTTPHEADER, []);
+                curl_setopt($ch, CURLOPT_URL, $redirectUrl);
+                $content = curl_exec($ch);
+                $statusCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                $redirectCount++;
+            }
+        }
 
         return $content;
     }
@@ -702,16 +792,84 @@ class erLhcoreClassModelChatOnlineUser
 
     public static function getReferer(){
         if (isset($_SERVER['HTTP_REFERER']) && !empty($_SERVER['HTTP_REFERER'])) {
-            return $_SERVER['HTTP_REFERER'];
+            return erLhcoreClassChatValidator::sanitizeUrl($_SERVER['HTTP_REFERER']);
         } elseif (isset($_SERVER['HTTP_ORIGIN']) && $_SERVER['HTTP_ORIGIN'] != '') {
-            return $_SERVER['HTTP_ORIGIN'];
+            return erLhcoreClassChatValidator::sanitizeUrl($_SERVER['HTTP_ORIGIN']);
         }
 
         return '';
     }
 
+    /**
+     * Visitor id is generated by the widget (hex) or passed by integrations. Only URL safe characters
+     * are accepted, so it can not carry markup or scripts into pages which print it.
+     *
+     * @param mixed $vid
+     * @return bool
+     */
+    public static function isValidVid($vid)
+    {
+        return is_string($vid) && preg_match('/^[a-zA-Z0-9_\-.]{1,50}$/D', $vid) === 1;
+    }
+
+    /**
+     * Adds invitations offered to this visitor (mouse out, idle, injected HTML) to the ones offered
+     * earlier during this visit, so an invitation armed on another open page keeps working.
+     *
+     * @return bool true if the list changed and `online_attr_system` has to be saved
+     */
+    public function rememberOfferedInvitations(array $invitationIds)
+    {
+        $onlineAttrSystem = is_array($this->online_attr_system_array) ? $this->online_attr_system_array : array();
+        $current = isset($onlineAttrSystem['lhc_inv_offered']) && is_array($onlineAttrSystem['lhc_inv_offered']) ? array_map('intval', $onlineAttrSystem['lhc_inv_offered']) : array();
+
+        $offered = array_values(array_unique(array_filter(array_merge($current, array_map('intval', $invitationIds)), function ($id) { return $id > 0; })));
+        $offered = array_slice($offered, -self::OFFERED_INVITATIONS_LIMIT);
+
+        if ($offered === $current) {
+            return false;
+        }
+
+        $onlineAttrSystem['lhc_inv_offered'] = $offered;
+        $this->online_attr_system_array = $onlineAttrSystem;
+        $this->online_attr_system = json_encode($onlineAttrSystem);
+
+        return true;
+    }
+
+    /**
+     * A visitor may name only the invitation the server assigned or one it has offered. The invitation
+     * text is stored for the visitor and filled with the nick from the last chat.
+     *
+     * @param mixed $invitationId
+     * @return bool
+     */
+    public function canShowInvitation($invitationId)
+    {
+        if (is_string($invitationId) && ctype_digit($invitationId)) {
+            $invitationId = (int)$invitationId;
+        }
+
+        if (!is_int($invitationId) || $invitationId <= 0) {
+            return false;
+        }
+
+        if ((int)$this->invitation_id === $invitationId) {
+            return true;
+        }
+
+        $onlineAttrSystem = $this->online_attr_system_array;
+
+        return is_array($onlineAttrSystem) && isset($onlineAttrSystem['lhc_inv_offered']) && is_array($onlineAttrSystem['lhc_inv_offered']) &&
+            in_array($invitationId, array_map('intval', $onlineAttrSystem['lhc_inv_offered']), true);
+    }
+
     public static function handleRequest($paramsHandle = array())
     {
+        if (!empty($paramsHandle['vid']) && !self::isValidVid($paramsHandle['vid'])) {
+            $paramsHandle['vid'] = bin2hex(random_bytes(16));
+        }
+
         if (isset($_SERVER['HTTP_USER_AGENT']) && !self::isBot($_SERVER['HTTP_USER_AGENT'])) {
             $newVisitor = false;
             $returningVisitor = false;
@@ -762,6 +920,13 @@ class erLhcoreClassModelChatOnlineUser
                             unset($onlineAttrSystem['qinv']);
                             $item->online_attr_system = json_encode($onlineAttrSystem);
                         }
+
+                        // Invitations offered during the previous visit
+                        if (isset($onlineAttrSystem['lhc_inv_offered'])) {
+                            unset($onlineAttrSystem['lhc_inv_offered']);
+                            $item->online_attr_system = json_encode($onlineAttrSystem);
+                            $item->online_attr_system_array = $onlineAttrSystem;
+                        }
                         
                         $returningVisitor = true;
 
@@ -783,7 +948,7 @@ class erLhcoreClassModelChatOnlineUser
                     $item->ip = isset($paramsHandle['ip']) ? $paramsHandle['ip'] : erLhcoreClassIPDetect::getIP();
                     $item->vid = mb_substr($paramsHandle['vid'],0,50);
                     $item->identifier = (isset($paramsHandle['identifier']) && !empty($paramsHandle['identifier'])) ? $paramsHandle['identifier'] : '';
-                    $item->referrer = isset($_GET['r']) ? rawurldecode($_GET['r']) : '';
+                    $item->referrer = erLhcoreClassChatValidator::sanitizeUrl(isset($_GET['r']) ? rawurldecode($_GET['r']) : '');
                     $item->total_visits = 1;
                     $item->last_visit_prev = time();
 
@@ -816,6 +981,10 @@ class erLhcoreClassModelChatOnlineUser
                 return false;
             }
 
+            if (strlen($item->vid) <= 20) {
+                $item->vid = bin2hex(random_bytes(16));
+            }
+
             $ip = isset($paramsHandle['ip']) ? $paramsHandle['ip'] : erLhcoreClassIPDetect::getIP();
             
             if ($item->ip != $ip || $detectLocation == true) {
@@ -825,8 +994,22 @@ class erLhcoreClassModelChatOnlineUser
             }
             
             if (isset($_POST['onattr']) && !empty($_POST['onattr']) && $item->online_attr != $_POST['onattr']) {
-            	$item->online_attr = $_POST['onattr'];
-            	$item->store_chat = true;
+                if (isset($paramsHandle['rest_api']) && $paramsHandle['rest_api'] === true) {
+                    $item->online_attr = $_POST['onattr'];
+                    $item->store_chat = true;
+                } else {
+                    $decodedOnAttr = json_decode($_POST['onattr'], true);
+                    if (is_array($decodedOnAttr)) {
+                        if (isset($decodedOnAttr['username']) && !erLhcoreClassChatValidator::isVisitorNickAllowed((int)$item->dep_id)) {
+                            unset($decodedOnAttr['username']);
+                        }
+                        $encodedOnAttr = json_encode($decodedOnAttr);
+                        if ($item->online_attr != $encodedOnAttr) {
+                            $item->online_attr = $encodedOnAttr;
+                            $item->store_chat = true;
+                        }
+                    }
+                }
             }
             	
             if (isset($paramsHandle['pages_count']) && $paramsHandle['pages_count'] == true) {
@@ -836,8 +1019,13 @@ class erLhcoreClassModelChatOnlineUser
 
                 $onlineAttr = array();
 
+                $visitorNickAllowed = (isset($paramsHandle['rest_api']) && $paramsHandle['rest_api'] === true) || erLhcoreClassChatValidator::isVisitorNickAllowed((int)$item->dep_id);
+
                 if (isset($_GET['onattr']) && is_array($_GET['onattr']) && !(empty($_GET['onattr']))) {
                     $onlineAttr = $_GET['onattr'];
+                    if ($visitorNickAllowed === false && isset($onlineAttr['username'])) {
+                        unset($onlineAttr['username']);
+                    }
                 }
 
                 if ($item->has_message_from_operator == true) {
@@ -893,8 +1081,11 @@ class erLhcoreClassModelChatOnlineUser
                     }
                 }
 
-                if (isset($_GET['prefill'])) {
+                if (isset($_GET['prefill']) && is_array($_GET['prefill'])) {
                     foreach ($_GET['prefill'] as $key => $value) {
+                        if ($key === 'username' && $visitorNickAllowed === false) {
+                            continue;
+                        }
                         $onlineAttr[$key] = $value;
                     }
                 }
@@ -936,7 +1127,7 @@ class erLhcoreClassModelChatOnlineUser
                 $item->user_agent = isset($_POST['ua']) ? $_POST['ua'] : (isset($_SERVER['HTTP_USER_AGENT']) ? $_SERVER['HTTP_USER_AGENT'] : '');
                 $location = isset($_POST['l']) ? $_POST['l'] : (isset($_GET['l']) ? rawurldecode($_GET['l']) : ($item->current_page == '' ? self::getReferer() : null));
                 if ($location !== null) {
-                    $item->current_page = $location;
+                    $item->current_page = erLhcoreClassChatValidator::sanitizeUrl($location);
                 }
                 $item->page_title = isset($_POST['dt']) ? $_POST['dt'] : (isset($_GET['dt']) ? substr((string)rawurldecode($_GET['dt']),0,250) : '');
                 $item->last_visit = time();

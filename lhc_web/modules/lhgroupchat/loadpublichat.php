@@ -3,10 +3,18 @@
 header ( 'content-type: application/json; charset=utf-8' );
 
 try {
+    if (!isset($_SERVER['HTTP_X_CSRFTOKEN']) || !$currentUser->validateCSFRToken($_SERVER['HTTP_X_CSRFTOKEN'])) {
+        throw new Exception('Invalid CSRF token!');
+    }
+
     $publicChat = erLhcoreClassModelChat::fetch($Params['user_parameters']['id']);
 
     if (!($publicChat instanceof erLhcoreClassModelChat)) {
         throw new Exception('Chat not found!');
+    }
+
+    if (!erLhcoreClassChat::hasAccessToRead($publicChat)) {
+        throw new Exception('You do not have permission to read this chat!');
     }
 
     // Try to find present chat group chat id

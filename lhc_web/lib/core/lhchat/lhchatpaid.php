@@ -19,9 +19,14 @@ class erLhcoreClassChatPaid {
         {
             $secretHash = $data['paidchat_secret_hash'];
 
-            $hashVerify = sha1($secretHash . sha1($secretHash . $params['uparams']['phash']));
+            // Both values can arrive in a JSON body, so they have to be strings: `true` loosely equals any hash.
+            $phash = isset($params['uparams']['phash']) && is_string($params['uparams']['phash']) ? $params['uparams']['phash'] : '';
+            $pvhash = isset($params['uparams']['pvhash']) && is_string($params['uparams']['pvhash']) ? $params['uparams']['pvhash'] : '';
+            $params['uparams']['phash'] = $phash;
 
-            if ($hashVerify == $params['uparams']['pvhash']) {
+            $hashVerify = sha1($secretHash . sha1($secretHash . $phash));
+
+            if ($phash !== '' && erLhcoreClassChat::safeHashEquals($hashVerify, $pvhash)) {
                 $chatExisting = erLhcoreClassModelChatPaid::findOne(array('filter' => array('hash' => $params['uparams']['phash'])));
 
                 if ($chatExisting instanceof erLhcoreClassModelChatPaid) {
@@ -65,7 +70,7 @@ class erLhcoreClassChatPaid {
                 if (isset($params['output']) && $params['output'] == 'json') {
                     return array('error' => true, 'message' => 'Invalid hash!');
                 } else {
-                    erLhcoreClassModule::redirect('paidchat/invalidhash','/' .$chatExisting->chat->id . '/' . $chatExisting->chat->hash );
+                    erLhcoreClassModule::redirect('paidchat/invalidhash');
                     exit;
                 }
             }

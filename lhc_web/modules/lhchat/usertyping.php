@@ -13,6 +13,10 @@ if (isset($_POST['msg'])) {
     }
 }
 
+if (!is_string($msg)) {
+    $msg = '';
+}
+
 if ($msg != '') {
     $msg = strip_tags($msg);
 }
@@ -23,7 +27,7 @@ try {
     $chat = false;
 }
 
-if (is_object($chat) && $chat->hash == $Params['user_parameters']['hash'])
+if (is_object($chat) && erLhcoreClassChat::safeHashEquals($chat->hash, $Params['user_parameters']['hash']))
 {
     $validStatuses = array(
         erLhcoreClassModelChat::STATUS_PENDING_CHAT,

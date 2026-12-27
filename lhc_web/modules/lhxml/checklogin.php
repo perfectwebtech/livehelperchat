@@ -10,23 +10,13 @@ header('Content-type: application/json');
 
 $currentUser = erLhcoreClassUser::instance();
 
-if ($currentUser->authenticate($_POST['username'],$_POST['password']))
+if (erLhcoreClassUserUtils::authenticateXmlApi(isset($_POST['username']) ? $_POST['username'] : '', isset($_POST['password']) ? $_POST['password'] : ''))
 {     
         echo json_encode(
             array('result' => true)
         );
           
 } else {
-
-    if (($userAttempt = erLhcoreClassModelUser::findOne(array('filter' => array('username' => $_POST['Username'])))) instanceof erLhcoreClassModelUser) {
-        erLhcoreClassModelUserLogin::logUserAction(array(
-            'type' => erLhcoreClassModelUserLogin::TYPE_LOGIN_ATTEMPT,
-            'user_id' => $userAttempt->id,
-            'msg' => erTranslationClassLhTranslation::getInstance()->getTranslation('user/login','Failed login. XML_CHECK_LOGIN')
-        ));
-
-        erLhcoreClassModelUserLogin::disableIfRequired($userAttempt);
-    }
 
     echo json_encode(
             array('result' => false)

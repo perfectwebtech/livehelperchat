@@ -18,7 +18,7 @@
         <td><?php echo htmlspecialchars($chat->name)?></td>
         <td><?php echo htmlspecialchars($chat->identifier)?></td>
         <td class="small-1" nowrap>
-           <img class="action-image" align="absmiddle" onclick="lhinst.startChatNewWindow('<?php echo $chat->chat_id;?>','<?php echo htmlspecialchars($chat->nick);?>')" src="<?php echo erLhcoreClassDesign::design('images/icons/application_add.png');?>" alt="<?php echo erTranslationClassLhTranslation::getInstance()->getTranslation('chat/activechats','Open in a new window');?>" title="<?php echo erTranslationClassLhTranslation::getInstance()->getTranslation('chat/activechats','Open in a new window');?>">
+           <img class="action-image" align="absmiddle" onclick="lhinst.startChatNewWindow('<?php echo $chat->chat_id;?>',<?php echo htmlspecialchars(json_encode($chat->nick, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE), ENT_QUOTES);?>)" src="<?php echo erLhcoreClassDesign::design('images/icons/application_add.png');?>" alt="<?php echo erTranslationClassLhTranslation::getInstance()->getTranslation('chat/activechats','Open in a new window');?>" title="<?php echo erTranslationClassLhTranslation::getInstance()->getTranslation('chat/activechats','Open in a new window');?>">
 	       <?php echo $chat->id;?>. <?php echo htmlspecialchars($chat->nick);?> <?php echo is_object($chat->chat) ? date(erLhcoreClassModule::$dateDateHourFormat,$chat->chat->time) : '';?>
         </td>
         <td class="small-1" nowrap><a class="btn btn-secondary btn-xs" href="<?php echo erLhcoreClassDesign::baseurl('chatbox/edit')?>/<?php echo $chat->id?>"><?php echo erTranslationClassLhTranslation::getInstance()->getTranslation('user/userlist','Edit');?></a></td>

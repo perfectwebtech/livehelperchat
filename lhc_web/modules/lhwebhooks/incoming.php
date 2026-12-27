@@ -4,6 +4,11 @@ $dummyPayload = null;
 
 try {
 
+    // An empty identifier must never match a webhook saved without one
+    if (!is_string($Params['user_parameters']['identifier']) || trim($Params['user_parameters']['identifier']) === '') {
+        throw new Exception('Incoming webhook could not be found!');
+    }
+
     $incomingWebhook = erLhcoreClassModelChatIncomingWebhook::findOne(array('filter' => array('identifier' => $Params['user_parameters']['identifier'])));
 
     if (!($incomingWebhook instanceof erLhcoreClassModelChatIncomingWebhook)) {
@@ -23,6 +28,10 @@ try {
     } else {
         $data = $dummyPayload;
     }
+
+    // [html] BBCode is rendered as raw HTML in the back office. Incoming payload
+    // is untrusted input, so the tags are always removed before anything is processed.
+    $data = erLhcoreClassChatWebhookIncoming::stripHtmlBBCode($data);
 
     if (erConfigClassLhConfig::getInstance()->getSetting( 'site', 'debug_output' ) == true) {
         erLhcoreClassLog::write(json_encode($data));

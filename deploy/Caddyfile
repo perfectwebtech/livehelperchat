@@ -1,0 +1,36 @@
+# TLS-terminating reverse proxy for the "tls" compose profile.
+#
+# LHC_DOMAIN is a real host name (chat.example.com): Caddy obtains and renews a
+# Let's Encrypt certificate automatically (ports 80 and 443 must be reachable
+# from the internet and the DNS record must point at this server).
+# LHC_DOMAIN=localhost: Caddy uses its own local CA (testing only).
+
+{$LHC_DOMAIN} {
+	encode zstd gzip
+
+	# Uploads: keep in line with upload_max_filesize in the web image.
+	request_body {
+		max_size 25MB
+	}
+
+	reverse_proxy web:80 {
+		# Caddy sets X-Forwarded-For / -Proto / -Host itself and replaces any
+		# X-Forwarded-For sent by the client. With LHC_PROXY_MODE=1 the app reads
+		# the client IP from X-Forwarded-For (or from LHC_PROXY_HEADER, e.g.
+		# HTTP_CF_CONNECTING_IP) when the request comes from a trusted proxy.
+		# The other client-IP headers are dropped here as defence in depth, so a
+		# visitor cannot choose their own IP address (and get round login
+		# throttling, IP blocks and API key IP limits). Behind Cloudflare, remove
+		# the CF-Connecting-IP line, set LHC_PROXY_HEADER=HTTP_CF_CONNECTING_IP and
+		# only accept traffic from Cloudflare's address ranges.
+		header_up -CF-Connecting-IP
+		header_up -True-Client-IP
+		header_up -X-Real-IP
+		header_up -X-Forwarded-Ssl
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

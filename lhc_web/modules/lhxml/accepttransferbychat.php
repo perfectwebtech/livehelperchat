@@ -3,18 +3,35 @@
 header('Content-type: application/json');
 
 $currentUser = erLhcoreClassUser::instance();
-if (!$currentUser->isLogged() && !$currentUser->authenticate($_POST['username'],$_POST['password']))
+if (!$currentUser->isLogged() && !erLhcoreClassUserUtils::authenticateXmlApi(isset($_POST['username']) ? $_POST['username'] : '', isset($_POST['password']) ? $_POST['password'] : ''))
 {
     exit;
 }
 
 $transfer = erLhcoreClassTransfer::getTransferByChat($Params['user_parameters']['chat_id']);
 
+if (!is_array($transfer)) {
+    echo json_encode(array('error' => 'true'));
+    exit;
+}
+
 $chatTransfer = erLhcoreClassTransfer::getSession()->load( 'erLhcoreClassModelTransfer', $transfer['id']);
 $chat_id = $chatTransfer->chat_id;
-erLhcoreClassTransfer::getSession()->delete($chatTransfer);
 
 $chat = erLhcoreClassChat::getSession()->load( 'erLhcoreClassModelChat', $chat_id);
+
+if ($chatTransfer->dep_id > 0) {
+    $chat->dep_id = $chatTransfer->dep_id;
+    if (!erLhcoreClassChat::hasAccessToRead($chat)) {
+        echo json_encode(array('error' => 'true'));
+        exit;
+    }
+} elseif ((int)$chatTransfer->transfer_to_user_id != (int)$currentUser->getUserID()) {
+    echo json_encode(array('error' => 'true'));
+    exit;
+}
+
+erLhcoreClassTransfer::getSession()->delete($chatTransfer);
 
 // Set new chat owner
 $chat->user_id = $currentUser->getUserID();

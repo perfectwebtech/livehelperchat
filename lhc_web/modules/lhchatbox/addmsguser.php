@@ -22,7 +22,7 @@ if ($form->hasValidData( 'msg' ) && trim($form->msg) != '' && mb_strlen($form->m
 {
     $Chat = erLhcoreClassChat::getSession()->load( 'erLhcoreClassModelChat', $Params['user_parameters']['chat_id']);
 
-    if ($Chat->hash == $Params['user_parameters']['hash'])
+    if (erLhcoreClassChat::safeHashEquals($Chat->hash, $Params['user_parameters']['hash']))
     {
         $msg = new erLhcoreClassModelmsg();
         $msg->msg = trim($form->msg);

@@ -1,5 +1,8 @@
 <?php
 
+// Opening a chat accepts and assigns it: never on behalf of another site.
+erLhcoreClassUserUtils::denyCrossSiteRequest();
+
 $tpl = erLhcoreClassTemplate::getInstance('lhchat/adminchat.tpl.php');
 
 $db = ezcDbInstance::get();

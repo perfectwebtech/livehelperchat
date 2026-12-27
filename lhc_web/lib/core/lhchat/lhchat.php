@@ -824,6 +824,7 @@ class erLhcoreClassChat {
 		           $stmt->bindValue(':last_activity',(time()-$isOnlineUser),PDO::PARAM_INT);
 				} elseif ( is_array($dep_id) ) {
 				    $dep_id_filter = $dep_id;
+				    erLhcoreClassChat::validateFilterIn($dep_id_filter);
 				    $sqlDepartment = 'lh_departament.id IN ('. implode(',', $dep_id_filter) .') AND';
 					if (empty($dep_id_filter)) {
                         $dep_id_filter = array(-1);
@@ -843,6 +844,7 @@ class erLhcoreClassChat {
                 } elseif (is_array($dep_id)) {
                     $sqlDepartment = '';
                     if (!empty($dep_id)) {
+                        erLhcoreClassChat::validateFilterIn($dep_id);
                         $sqlDepartment = "AND dep_id IN (". implode(',', $dep_id) .")";
                     }
                     $stmt = $db->prepare("SELECT lh_departament_custom_work_hours.start_hour, lh_departament_custom_work_hours.end_hour FROM lh_departament_custom_work_hours INNER JOIN lh_departament ON lh_departament.id = lh_departament_custom_work_hours.dep_id WHERE (lh_departament.pending_group_max = 0 || lh_departament.pending_group_max > lh_departament.pending_chats_counter) AND (lh_departament.pending_max = 0 || lh_departament.pending_max > lh_departament.pending_chats_counter) AND date_from <= :date_from AND date_to >= :date_to {$sqlDepartment}");
@@ -870,6 +872,7 @@ class erLhcoreClassChat {
                     } elseif (is_array($dep_id)) {
                         $sqlDepartment = '';
                         if (!empty($dep_id)) {
+                            erLhcoreClassChat::validateFilterIn($dep_id);
                             $sqlDepartment = "AND id IN (". implode(',', $dep_id) .")";
                         }
                         $stmt = $db->prepare("SELECT COUNT(id) AS found FROM lh_departament WHERE (lh_departament.pending_group_max = 0 || lh_departament.pending_group_max > lh_departament.pending_chats_counter) AND (lh_departament.pending_max = 0 || lh_departament.pending_max > lh_departament.pending_chats_counter) AND online_hours_active = 1 AND {$startHoursColumnName} <= :start_hour AND {$endHoursColumnName} > :end_hour AND {$startHoursColumnName} != -1 AND {$endHoursColumnName} != -1 {$sqlDepartment}");
@@ -892,6 +895,7 @@ class erLhcoreClassChat {
                 } elseif (is_array($dep_id)) {
                     $sqlDepartment = '';
                     if (!empty($dep_id)) {
+                        erLhcoreClassChat::validateFilterIn($dep_id);
                         $sqlDepartment = "WHERE id IN (". implode(',', $dep_id) .")";
                     }
                     $stmt = $db->prepare("SELECT bot_configuration FROM lh_departament {$sqlDepartment}");
@@ -1067,6 +1071,7 @@ class erLhcoreClassChat {
 
        if (count($UserID) > 0)
        {
+           erLhcoreClassChat::validateFilterIn($UserID);
            $NotUser = ' AND lh_users.id NOT IN ('.implode(',',$UserID).')';
        }
 
@@ -1395,6 +1400,28 @@ class erLhcoreClassChat {
        return $rows[0]['found'] == 1;
    }
 
+   /**
+    * Compares a stored secret (chat hash, visitor id, file hash) with a value from the request.
+    *
+    * Never use `==` for this: request values can come from JSON, where `true` loosely equals any
+    * non empty string, and numeric strings are compared as numbers ("0e12" == "0e34").
+    * An empty stored value never matches.
+    *
+    * @param mixed $known stored value
+    * @param mixed $user value from the request
+    * @return bool
+    */
+   public static function safeHashEquals($known, $user)
+   {
+       if (!is_scalar($known) || !is_scalar($user) || is_bool($known) || is_bool($user)) {
+           return false;
+       }
+
+       $known = (string)$known;
+
+       return $known !== '' && hash_equals($known, (string)$user);
+   }
+
    public static function generateHash($length = 40)
    {
        $string = '';
@@ -1429,7 +1456,7 @@ class erLhcoreClassChat {
    
    public static function setTimeZoneByChat($chat)
    {
-   		if ($chat->user_tz_identifier != '') {
+   		if ($chat instanceof erLhcoreClassModelChat && $chat->user_tz_identifier != '') {
    			erLhcoreClassModule::$defaultTimeZone = $chat->user_tz_identifier;
    			date_default_timezone_set(erLhcoreClassModule::$defaultTimeZone);   			
    		} 
@@ -1514,6 +1541,7 @@ class erLhcoreClassChat {
        if (!key_exists($key, $group_id_by_group))
        {
            $db = ezcDbInstance::get();
+           erLhcoreClassChat::validateFilterIn($group_ids);
            $stmt = $db->prepare('SELECT dep_id FROM lh_departament_group_member WHERE dep_group_id IN (' . implode(',', $group_ids) . ')');
            $stmt->execute();
            $depIds = $stmt->fetchAll(PDO::FETCH_COLUMN);
@@ -1542,6 +1570,7 @@ class erLhcoreClassChat {
         if (!key_exists($key, $user_id_by_group))
         {
             $db = ezcDbInstance::get();
+            erLhcoreClassChat::validateFilterIn($group_ids);
             $stmt = $db->prepare('SELECT user_id FROM lh_groupuser WHERE group_id IN ('. implode(',', $group_ids) . ')');
             $stmt->execute();
             $userIds = $stmt->fetchAll(PDO::FETCH_COLUMN);
@@ -1581,29 +1610,6 @@ class erLhcoreClassChat {
 	   	}
 
 	   	return false;
-   }
-
-   public static function reopenChatWidgetV2($onlineUser, $chat, $params) {
-        if ($onlineUser->chat_id > 0) {
-            $chatOld = erLhcoreClassModelChat::fetch($onlineUser->chat_id);
-
-            // Old chat was not found
-            if (!($chatOld instanceof erLhcoreClassModelChat)) {
-                return;
-            }
-
-            if ($chatOld->status == erLhcoreClassModelChat::STATUS_ACTIVE_CHAT ||
-                $chatOld->status == erLhcoreClassModelChat::STATUS_PENDING_CHAT ||
-                $chatOld->status == erLhcoreClassModelChat::STATUS_BOT_CHAT
-                || ($params['reopen_closed'] == true && $chatOld->status == erLhcoreClassModelChat::STATUS_CLOSED_CHAT && ($chat->last_user_msg_time == 0 || $chat->last_op_msg_time > time() - (int)$params['open_closed_chat_timeout']))
-            ) {
-                // Just switch chat ID, that's it.
-                // The rest will be done automatically.
-                $chat->id = $chatOld->id;
-                $chat->remarks = $chatOld->remarks;
-                $chat->old_last_msg_id = $chatOld->last_msg_id;
-            }
-        }
    }
 
    /**
@@ -2078,7 +2084,8 @@ class erLhcoreClassChat {
     * */
    public static function safe_json_encode($value) {
         
-       $encoded = json_encode($value);
+       // Still valid JSON, but never HTML if a browser is made to show the answer as a page
+       $encoded = json_encode($value, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
         
        switch (json_last_error()) {
            case JSON_ERROR_NONE:

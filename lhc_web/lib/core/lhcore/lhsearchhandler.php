@@ -502,7 +502,7 @@ class erLhcoreClassSearchHandler
         
         foreach ($inputParams as $key => $value) {
             if (is_numeric($value) || $value != '') {
-                $value = is_array($value) ? implode('/', $value) : urlencode($value);
+                $value = is_array($value) ? implode('/', array_map(function ($item) { return is_array($item) ? '' : urlencode((string)$item); }, $value)) : urlencode($value);
                 if ($key != 'sortby') {
                     if (!in_array($key,$skipArgs)) {
                         $URLappend .= "/({$key})/" . $value;

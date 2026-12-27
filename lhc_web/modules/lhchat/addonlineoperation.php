@@ -34,6 +34,16 @@ if (trim($form->operation) != '')
 	        echo json_encode(array('error' => 'true', 'result' => 'Invalid CSRF Token' ));
 	        exit;
 	    }
+
+	    if (!($onlineuser instanceof erLhcoreClassModelChatOnlineUser)) {
+	        echo json_encode(array('error' => 'true', 'result' => 'Visitor was not found'));
+	        exit;
+	    }
+
+	    if (!\LiveHelperChat\Helpers\Chat\OnlineUser::hasAccessToOnlineVisitor($onlineuser, array('current_user' => $currentUser, 'write' => true))) {
+	        echo json_encode(array('error' => 'true', 'result' => 'No permission to access this visitor'));
+	        exit;
+	    }
 	    
 	    if ($form->operation == "lhc_screenshot") {
 	       $onlineuser->operation_chat .= $form->operation . "\n";
@@ -41,7 +51,7 @@ if (trim($form->operation) != '')
 
 	    if ($onlineuser->chat_id > 0) {
 	        $chat = erLhcoreClassModelChat::fetch($onlineuser->chat_id);
-	        if ($chat instanceof erLhcoreClassModelChat) {
+	        if ($chat instanceof erLhcoreClassModelChat && erLhcoreClassChat::hasAccessToRead($chat) && erLhcoreClassChat::hasAccessToWrite($chat)) {
                 $chat->operation .= $form->operation . "\n";
                 $chat->updateThis(array('update' => array('operation')));
                 erLhcoreClassChatEventDispatcher::getInstance()->dispatch('chat.added_operation',array('chat' => & $chat));

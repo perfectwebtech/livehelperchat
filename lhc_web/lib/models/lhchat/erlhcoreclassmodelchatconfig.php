@@ -1,5 +1,6 @@
 <?php
 
+#[\AllowDynamicProperties]
 class erLhcoreClassModelChatConfig {
 
    public static $disableCache = false;
@@ -93,7 +94,8 @@ class erLhcoreClassModelChatConfig {
    		switch ($variable) {
    			case 'data':
    			        if ($this->value != '' && $this->value != '0'){
-                        $this->data = unserialize($this->value);
+                        $data = @unserialize($this->value, array('allowed_classes' => false));
+                        $this->data = is_array($data) ? $data : array();
                     } else {
                         $this->data = array();
                     }
@@ -124,7 +126,8 @@ class erLhcoreClassModelChatConfig {
    						default:
    							break;
    					}
-   					$this->data = unserialize($this->value);
+   					$data = @unserialize($this->value, array('allowed_classes' => false));
+                        $this->data = is_array($data) ? $data : array();
    					return $this->data;
    				break;
 

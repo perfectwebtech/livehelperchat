@@ -834,7 +834,7 @@ class erLhcoreClassGenericBotWorkflow {
 
                                 if (is_object($file)) {
                                     // Check that user has permission to see the chat. Let say if user purposely types file bbcode
-                                    if ($partsFile[1] == $file->security_hash) {
+                                    if (erLhcoreClassChat::safeHashEquals($file->security_hash, $partsFile[1])) {
                                         if (preg_match('/' . $eventData['content']['preg_match'] . '/', $file->extension)) {
                                             $invalidMessage = false;
                                         } else {
@@ -1748,17 +1748,30 @@ class erLhcoreClassGenericBotWorkflow {
         return $messages;
     }
 
+    /**
+     * Compares a stored button or option value with the one a visitor has sent. Visitor values come from
+     * JSON, where `true` loosely equals any non empty string, so both are compared as strings.
+     */
+    public static function isSameClickValue($known, $user)
+    {
+        if (!is_scalar($known) || !is_scalar($user) || is_bool($known) || is_bool($user)) {
+            return false;
+        }
+
+        return (string)$known === (string)$user;
+    }
+
     public static function getClickName($metaData, $payload, $returnAll = false, $paramsExecution = array())
     {
         if (isset($metaData['content']['quick_replies'])) {
             foreach ($metaData['content']['quick_replies'] as $reply) {
-                if ($reply['content']['payload'] == $payload && (!isset($paramsExecution['payload_hash']) || $paramsExecution['payload_hash'] == '' || md5($reply['content']['name']) == $paramsExecution['payload_hash'])) {
+                if (self::isSameClickValue($reply['content']['payload'], $payload) && (!isset($paramsExecution['payload_hash']) || $paramsExecution['payload_hash'] === '' || self::isSameClickValue(md5($reply['content']['name']), $paramsExecution['payload_hash']))) {
                     return $returnAll == false ? $reply['content']['name'] : $reply['content'];
                 }
             }
         } elseif (isset($metaData['content']['buttons_generic'])) {
             foreach ($metaData['content']['buttons_generic'] as $reply) {
-                if ($reply['content']['payload'] == $payload && (!isset($paramsExecution['payload_hash']) || $paramsExecution['payload_hash'] == '' || md5($reply['content']['name']) == $paramsExecution['payload_hash'])) {
+                if (self::isSameClickValue($reply['content']['payload'], $payload) && (!isset($paramsExecution['payload_hash']) || $paramsExecution['payload_hash'] === '' || self::isSameClickValue(md5($reply['content']['name']), $paramsExecution['payload_hash']))) {
                     return $returnAll == false ? $reply['content']['name'] : $reply['content'];
                 }
             }
@@ -1766,7 +1779,7 @@ class erLhcoreClassGenericBotWorkflow {
             foreach ($metaData['content']['list']['items'] as $item) {
                 if (isset($item['buttons'])){
                     foreach ($item['buttons'] as $reply){
-                        if ($reply['content']['payload'] == $payload && (!isset($paramsExecution['payload_hash']) || $paramsExecution['payload_hash'] == '' || md5($reply['content']['name']) == $paramsExecution['payload_hash'])) {
+                        if (self::isSameClickValue($reply['content']['payload'], $payload) && (!isset($paramsExecution['payload_hash']) || $paramsExecution['payload_hash'] === '' || self::isSameClickValue(md5($reply['content']['name']), $paramsExecution['payload_hash']))) {
                             return $returnAll == false ? $reply['content']['name'] : $reply['content'];
                         }
                     }
@@ -1776,7 +1789,7 @@ class erLhcoreClassGenericBotWorkflow {
             foreach ($metaData['content']['generic']['items'] as $item) {
                 if (isset($item['buttons'])) {
                     foreach ($item['buttons'] as $reply) {
-                        if ($reply['content']['payload'] == $payload && (!isset($paramsExecution['payload_hash']) || $paramsExecution['payload_hash'] == '' || md5($reply['content']['name']) == $paramsExecution['payload_hash'])) {
+                        if (self::isSameClickValue($reply['content']['payload'], $payload) && (!isset($paramsExecution['payload_hash']) || $paramsExecution['payload_hash'] === '' || self::isSameClickValue(md5($reply['content']['name']), $paramsExecution['payload_hash']))) {
                             return $returnAll == false ? $reply['content']['name'] : $reply['content'];
                         }
                     }
@@ -2206,7 +2219,7 @@ class erLhcoreClassGenericBotWorkflow {
         if (isset($metaData['content']['dropdown'])) {
             $options = call_user_func_array($metaData['content']['dropdown']['provider_dropdown'], array());
             foreach ($options as $option) {
-                if ($option->{$metaData['content']['dropdown']['provider_id']} == $payload) {
+                if (self::isSameClickValue($option->{$metaData['content']['dropdown']['provider_id']}, $payload)) {
                     return $option->{$metaData['content']['dropdown']['provider_name']};
                 }
             }
@@ -2377,6 +2390,12 @@ class erLhcoreClassGenericBotWorkflow {
                     foreach ($replaceArray as $indexReplace => $replaceValue) {
                         $replaceArray[$indexReplace] = json_encode($replaceValue);
                     }
+                } elseif (isset($params['escape_html']) && $params['escape_html'] === true) {
+                    foreach ($replaceArray as $indexReplace => $replaceValue) {
+                        if (is_string($replaceValue)) {
+                            $replaceArray[$indexReplace] = htmlspecialchars($replaceValue, ENT_QUOTES, 'UTF-8');
+                        }
+                    }
                 }
 
                 $message = str_replace(array_keys($replaceArray), array_values($replaceArray), $message);
@@ -2425,6 +2444,12 @@ class erLhcoreClassGenericBotWorkflow {
                 foreach ($replaceArray as $indexReplace => $replaceValue) {
                     $replaceArray[$indexReplace] = json_encode($replaceValue);
                 }
+            } elseif (isset($params['escape_html']) && $params['escape_html'] === true) {
+                foreach ($replaceArray as $indexReplace => $replaceValue) {
+                    if (is_string($replaceValue)) {
+                        $replaceArray[$indexReplace] = htmlspecialchars($replaceValue, ENT_QUOTES, 'UTF-8');
+                    }
+                }
             }
 
             $message = str_replace(array_keys($replaceArray), array_values($replaceArray), $message);
@@ -2455,7 +2480,7 @@ class erLhcoreClassGenericBotWorkflow {
                     $message = str_replace($elementValue,  $valueAttribute['found'] == true ? ((isset($params['as_json']) && $params['as_json'] == true) ?
                         json_encode($valueAttribute['value']) :
                         ($urlEncodeOutput === true ? rawurlencode($valueAttribute['value']) : (
-                            $escapeProcess === true ? htmlspecialchars($valueAttribute['value']) : $valueAttribute['value']
+                            ($escapeProcess === true || (isset($params['escape_html']) && $params['escape_html'] === true)) ? htmlspecialchars((string)$valueAttribute['value'], ENT_QUOTES, 'UTF-8') : $valueAttribute['value']
                         ))
                     ) : (isset($params['as_json']) && $params['as_json'] == true ? "null" : ''), $message);
                 }
@@ -2486,9 +2511,11 @@ class erLhcoreClassGenericBotWorkflow {
                 ));
                 foreach ($replaceRules as $replaceRule) {
                     if ($replaceRule->is_active) {
+                        $replacedVal = $replaceRule->getValueReplace(['chat' => $params['chat']]);
                         $message = str_replace(
                             '{' . $replaceRule->identifier . '}',
-                            ((isset($params['as_json']) && $params['as_json'] == true) ? json_encode($replaceRule->getValueReplace(['chat' => $params['chat']])) : $replaceRule->getValueReplace(['chat' => $params['chat']]))
+                            ((isset($params['as_json']) && $params['as_json'] == true) ? json_encode($replacedVal)
+                                : ((isset($params['escape_html']) && $params['escape_html'] === true && is_string($replacedVal)) ? htmlspecialchars($replacedVal, ENT_QUOTES, 'UTF-8') : $replacedVal))
                             ,$message);
                     }
                 }

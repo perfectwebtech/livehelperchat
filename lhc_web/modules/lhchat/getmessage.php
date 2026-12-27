@@ -4,7 +4,7 @@ header('content-type: application/json; charset=utf-8');
 try {
 	$chat = erLhcoreClassChat::getSession ()->load ( 'erLhcoreClassModelChat', $Params['user_parameters']['chat_id'] );
 	
-	if ($chat->hash == $Params['user_parameters']['hash']) 	// Allow add messages only if chat is active
+	if (erLhcoreClassChat::safeHashEquals($chat->hash, $Params['user_parameters']['hash'])) 	// Allow add messages only if chat is active
 	{
 		$msg = erLhcoreClassModelmsg::fetch($Params['user_parameters']['msgid']);
 				

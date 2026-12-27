@@ -51,10 +51,10 @@ if ( isset($_POST['StoreAutologinSettings']) ) {
     $Errors = array();
     
     try {    
-        if ( $form->hasValidData( 'secret_hash' ) && strlen($form->secret_hash) >= 10 ) {
+        if ( $form->hasValidData( 'secret_hash' ) && erLhcoreClassUserUtils::isAutologinSecretValid($form->secret_hash) ) {
             $data['secret_hash'] = $form->secret_hash;
         } else {
-            throw new Exception('Please enter secret hash');
+            throw new Exception(erTranslationClassLhTranslation::getInstance()->getTranslation('users/autologin','Please enter your own secret hash, at least 10 characters'));
         }
         
         if ( $form->hasValidData( 'enabled' ) && $form->enabled == true ) {

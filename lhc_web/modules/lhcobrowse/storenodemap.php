@@ -36,7 +36,7 @@ if ($Params['user_parameters_unordered']['hash'] != '' || $Params['user_paramete
 			$chat = false;
 		}
 
-		if ( (($checkHash == true && $chat !== false && $chat->hash == $hash) || $checkHash == false) && ( is_object($vid) || ($chat !== false && $chat->status == erLhcoreClassModelChat::STATUS_PENDING_CHAT || $chat->status == erLhcoreClassModelChat::STATUS_ACTIVE_CHAT))) {
+		if ( (($checkHash == true && $chat !== false && erLhcoreClassChat::safeHashEquals($chat->hash, $hash)) || $checkHash == false) && ( is_object($vid) || ($chat !== false && $chat->status == erLhcoreClassModelChat::STATUS_PENDING_CHAT || $chat->status == erLhcoreClassModelChat::STATUS_ACTIVE_CHAT))) {
             if (isset($_POST['data'])) {
                 $errors = array();
                 erLhcoreClassChatEventDispatcher::getInstance()->dispatch('cobrowse.before_store_node_map', array('data' => json_decode($_POST['data']), 'errors' => & $errors));
@@ -69,8 +69,7 @@ if ($Params['user_parameters_unordered']['hash'] != '' || $Params['user_paramete
 			}
 		}
 	} catch (Exception $e) {
-		print_r($e);
-		// Do nothing
+		// Do nothing, a stack trace is not for the visitor
 	}
 }
 

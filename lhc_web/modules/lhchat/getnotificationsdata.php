@@ -7,7 +7,9 @@ $notificationsTypes = array();
 $type = 'pending_chat';
 $notification_message_type = erTranslationClassLhTranslation::getInstance()->getTranslation('chat/startchat','Pending Chat');
 
-foreach ($Params['user_parameters_unordered']['id'] as $itemNotification) {
+$requestedIds = isset($Params['user_parameters_unordered']['id']) && is_array($Params['user_parameters_unordered']['id']) ? $Params['user_parameters_unordered']['id'] : array();
+
+foreach ($requestedIds as $itemNotification) {
     $partsAlerts = explode('__',$itemNotification);
     $item = array_shift($partsAlerts);
 
@@ -22,6 +24,11 @@ foreach ($Params['user_parameters_unordered']['id'] as $itemNotification) {
     }    
 }
 
+if (empty($itemsID)) {
+    echo json_encode(array());
+    exit;
+}
+
 $items = erLhcoreClassChat::getList(array(
     'ignore_fields' => erLhcoreClassChat::$chatListIgnoreField,
     'filterin' => array(
@@ -31,8 +38,41 @@ $items = erLhcoreClassChat::getList(array(
 
 $returnArray = array();
 
+// A transferred chat may be outside the operator's departments; it is shown only when
+// the pending transfer is addressed to this operator or to one of their departments.
+$transferAllowedChatIds = array();
+$transferChatIds = array();
 foreach ($items as $item) {
-    
+    if (in_array($itemsTypes[$item->id], array('transfer_chat', 'transfer_chat_dep'))) {
+        $transferChatIds[] = (int)$item->id;
+    }
+}
+
+if (!empty($transferChatIds)) {
+    $db = ezcDbInstance::get();
+    $stmt = $db->prepare("SELECT * FROM lh_transfer WHERE chat_id IN (" . implode(',', $transferChatIds) . ")");
+    $stmt->setFetchMode(PDO::FETCH_ASSOC);
+    $stmt->execute();
+    $rows = $stmt->fetchAll();
+
+    $userData = $currentUser->getUserData(true);
+    $userDepartaments = ($userData->all_departments == 0) ? erLhcoreClassUserDep::getUserDepartaments($currentUser->getUserID(), $userData->cache_version) : array();
+
+    foreach ($rows as $row) {
+        if ((int)$row['transfer_to_user_id'] > 0 && (int)$row['transfer_to_user_id'] == (int)$currentUser->getUserID()) {
+            $transferAllowedChatIds[] = (int)$row['chat_id'];
+        } elseif ((int)$row['dep_id'] > 0 && (int)$row['transfer_user_id'] != (int)$currentUser->getUserID() && ($userData->all_departments != 0 || in_array((int)$row['dep_id'], $userDepartaments))) {
+            $transferAllowedChatIds[] = (int)$row['chat_id'];
+        }
+    }
+}
+
+foreach ($items as $item) {
+
+    if (!erLhcoreClassChat::hasAccessToRead($item) && !in_array((int)$item->id, $transferAllowedChatIds)) {
+        continue;
+    }
+
     $nick = $item->nick;
     $department = (string)$item->department;
     $messageNotification = '';

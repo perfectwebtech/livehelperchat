@@ -107,7 +107,7 @@ class erLhcoreClassChatWorkflow {
 
             $output .= "Starting unaswered chats workflow\n";
 
-            $delay = time()-(erLhcoreClassModelChatConfig::fetch('run_unaswered_chat_workflow')->current_valu*60);
+            $delay = time()-(erLhcoreClassModelChatConfig::fetch('run_unaswered_chat_workflow')->current_value*60);
 
             foreach (erLhcoreClassChat::getList(array('limit' => 500, 'filterlt' => array('time' => $delay), 'filter' => array('status' => erLhcoreClassModelChat::STATUS_PENDING_CHAT, 'na_cb_executed' => 0))) as $chat) {
                 erLhcoreClassChatWorkflow::unansweredChatWorkflow($chat);
@@ -930,15 +930,14 @@ class erLhcoreClassChatWorkflow {
 
             $msg = new erLhcoreClassModelmsg();
             $msg->msg = $cannedMsg->msg_to_user;
-
-            if (strpos($msg->msg,'[html]') !== false && !erLhcoreClassUser::instance()->hasAccessTo('lhchat','htmlbbcodeenabled')) {
-                $msg->msg = '[html] is disabled for you!';
-                $msg->user_id = -1;
-            }
-
             $msg->chat_id = $chat->id;
             $msg->user_id = $chat->user_id;
             $msg->name_support = $chat->user->name_support;
+
+            if (erLhcoreClassChatValidator::hasHtmlBBCode($msg->msg) && !erLhcoreClassUser::instance()->hasAccessTo('lhchat','htmlbbcodeenabled')) {
+                $msg->msg = '[html] is disabled for you!';
+                $msg->user_id = -1;
+            }
 
             $chat->last_op_msg_time = $chat->last_user_msg_time = $msg->time = time();
             $chat->has_unread_op_messages = 1;

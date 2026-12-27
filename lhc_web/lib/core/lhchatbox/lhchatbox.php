@@ -24,7 +24,7 @@ class erLhcoreClassChatbox {
 				$chat->setIP();
 				$chat->hash = erLhcoreClassChat::generateHash();
 				$chat->nick = $data['chatbox_default_opname'];
-				$chat->referrer = isset($_GET['URLReferer']) ? $_GET['URLReferer'] : '';
+				$chat->referrer = erLhcoreClassChatValidator::sanitizeUrl(isset($_GET['URLReferer']) ? $_GET['URLReferer'] : '');
 
 				// Assign default department
 				$departments = erLhcoreClassModelDepartament::getList(array('filter' => array('disabled' => 0)));
@@ -49,7 +49,7 @@ class erLhcoreClassChatbox {
     		$data = (array)$chatboxData->data;
     		$canCreate = $data['chatbox_auto_enabled'] == 1 ? true : false;
     		if ($canCreate == false) {
-    			if (sha1($data['chatbox_secret_hash'].sha1($data['chatbox_secret_hash'].$identifier)) == $chathash) {
+    			if (erLhcoreClassChat::safeHashEquals(sha1($data['chatbox_secret_hash'].sha1($data['chatbox_secret_hash'].$identifier)), $chathash)) {
     				$canCreate = true;
     			}
     		}
@@ -67,7 +67,7 @@ class erLhcoreClassChatbox {
     				$chat->setIP();
     				$chat->hash = erLhcoreClassChat::generateHash();
     				$chat->nick = $data['chatbox_default_opname'];
-    				$chat->referrer = isset($_GET['URLReferer']) ? $_GET['URLReferer'] : '';
+    				$chat->referrer = erLhcoreClassChatValidator::sanitizeUrl(isset($_GET['URLReferer']) ? $_GET['URLReferer'] : '');
 
     				// Assign default department
     				$departments = erLhcoreClassModelDepartament::getList();

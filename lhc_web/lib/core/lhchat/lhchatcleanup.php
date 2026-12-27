@@ -98,7 +98,7 @@ class erLhcoreClassChatCleanup {
                     $stmt->execute();
                     $data = $stmt->fetch(PDO::FETCH_ASSOC);
 
-                    if (isset($data['ctime']) && strtotime($data['ctime']) < (int)(time() - ($timeout * 24 * 3600))) {
+                    if (isset($data['ctime']) && (int)$data['ctime'] < (int)(time() - ($timeout * 24 * 3600))) {
                         $stmt = $db->prepare('DELETE FROM lh_users_login WHERE id < :id');
                         $stmt->bindValue(':id', $data['id'], PDO::PARAM_INT);
                         $stmt->execute();
