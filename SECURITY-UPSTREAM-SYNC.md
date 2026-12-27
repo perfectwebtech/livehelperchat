@@ -6,12 +6,14 @@ Of 2,977 upstream commits, 69 security fixes were reviewed. 21 applied cleanly a
 
 On 2026-12-08 the fixes of upstream releases 5.03 and 5.04, from `09745cb4` up to `d6cc41164` (2026-12-08, 49 commits), were reviewed the same way. Of 30 security-relevant commits, 8 applied as cherry-picks, 13 were ported by hand in 10 commits, and 9 do not apply or were deliberately left out. Those rows are marked "5.03/5.04" below.
 
+On 2026-12-27 the security commits from `d6cc41164` up to `b40a67da0` (2026-12-26) were triaged from their diffs, and the ones reachable by a visitor, an integration or a logged-in operator were ported by hand. Those are listed under "After 5.04" below, with what was left out.
+
 To find what is new upstream next time:
 
 ```
 git remote add upstream https://github.com/LiveHelperChat/livehelperchat.git
 git fetch upstream master
-git log --since=2026-12-08 --format='%h %cs %s' upstream/master | grep -iE 'secur|xss|csrf|ssrf|inject|escap|sanitiz|redirect|permission|harden|🔒|🛡'
+git log --since=2026-12-26 --format='%h %cs %s' upstream/master | grep -iE 'secur|xss|csrf|ssrf|inject|escap|sanitiz|redirect|permission|harden|🔒|🛡'
 ```
 
 ## Applied cleanly (cherry-picked)
@@ -84,6 +86,22 @@ git log --since=2026-12-08 --format='%h %cs %s' upstream/master | grep -iE 'secu
 | 7b02ec909 (5.03/5.04) | CSRF tokens on typing, transfer, button click, operator JS, uploads, group chat, login-as and several admin forms (shipped JS bundles patched) |
 | 0ea855024, b48fa01b5 (5.03/5.04) | `File::hasAccessToFile()`; access checks on file edit/lists, chat history, quotes, saved views, support group chats and xml endpoints |
 
+After 5.04 (up to `b40a67da0`):
+
+| upstream | fix |
+|---|---|
+| 085bd7dbe, 2afdc0579 | chat hash, visitor id and file hash comparisons are type safe (`erLhcoreClassChat::safeHashEquals()`). JSON `true` equals any non-empty string with `==`; the paid chat check accepted it |
+| 7ce54efca | chat variables change only with the chat hash, never with the visitor id alone (`updatejsvars`, and the fork's `refreshcustomfields` and `updateattribute`) |
+| 707493b81 | a new widget chat no longer takes over an older chat found by visitor id; only invitations offered to that visitor are shown |
+| fork only | `file/fileoptions` returned the hash of any chat for its number, without a login. It now needs the hash |
+| 085bd7dbe | incoming webhook conditions and bot button values are compared as strings; an empty webhook identifier never matches; webhook visitor ids are signed instead of derivable |
+| 98f6ff6b5 | the payload of a message button cannot lead an operator's click to another back office URL |
+| 8a835f284, d481d04c9 | public forms: values from the request are never evaluated as AngularJS expressions |
+| 2e543ed03, e014ef20b | file names are cleaned when stored and escaped in inline handlers; messages are escaped in HTML transcripts |
+| bbfdf7069, cf495faad, c37d7ec19 | REST API and back office: changing accounts, departments, files, surveys and operator statistics follows the permissions of the back office forms |
+| fork only | the legacy XML API login uses the login lock, the failed login log and account disabling |
+| 4ea13a613 | malformed module names answer 404 instead of being cleaned into a valid one; a public URL cannot be switched to the back office with `switchLang` |
+
 ## Not applicable to this fork
 
 The vulnerable code is in modules or features this fork does not have: mail conversations, department aliases, the webhook dispatcher, the demo view, private forms, exclude permissions, the department edit endpoints, the image-zoom branch, and REST API audit logging. The commits are 0fb7c0615, 42f720cd9, 614eaabed, d0b4dd0b3, e198fe253, 51c52fd30, 6e5cee851, c2b76e756, 19022a61e, cb0778f73, 224b7d9d6, 420089e68, fada1464f, 992b7383a, a9e977699 and e43047f96. 83f5312bd (activity-tracking opt-out) and fc57cfd21 (CAPTCHA refactor) are features, not fixes.
@@ -96,6 +114,12 @@ The vulnerable code is in modules or features this fork does not have: mail conv
 - 6ae64ca04: only the 5.03 version bump; its hardening is in the commits above.
 - 1b850c377 (`restapi/ip` endpoint), 88000161c (removal of co-browsing, chatbox, FAQ, questionary and browse offer modules), 075192303, ff351a546 (Jitsi) and the compiled Svelte/voice call bundles: features or refactors. The fork keeps those modules; co-browsing got 6aa0bfc72.
 - 7b02ec909 for `chat/adminchat`, `chat/setsubstatus` and the Agora voice call endpoint `voicevideo/joinop`: protected differently. Upstream makes its rebuilt JavaScript send the CSRF token on these GET requests; the fork's compiled bundles do not, so the endpoints refuse cross-site requests using Fetch Metadata (`Sec-Fetch-Site`, falling back to the Origin and Referer hosts; `erLhcoreClassUserUtils::denyCrossSiteRequest()`). Voice call actions also need write access to the chat.
+
+After 5.04:
+
+- 354102d31 (encrypted widget arguments): a feature. 4860ac492: the fork has no visitor block check in webhooks.
+- The content security report parser of 2e543ed03 and the REST `isonlinedepartment` scope of 1606d7814 were not ported.
+- 54a04918e, 5846e8f5f, 6dbd868ce, a5481d2dc, 847ef42c4, 8834c2f11, fd84a9733 and b40a67da0 were only looked at briefly. Review them in the next sync.
 
 Missed in the first sync and ported afterwards: upstream 6c3231e70 and cd2004d63 (March 2026).
 - Uploads (visitor, operator, REST API and messaging channels) are checked by their content with `finfo`. The stored type is the detected one, never the uploader's Content-Type. Image extensions must contain that image. Pages, scripts and programs (HTML, PHP, JavaScript, executables) are only accepted under their own extension, and only if the administrator allows it.
@@ -117,4 +141,9 @@ Missed in the first sync and ported afterwards: upstream 6c3231e70 and cd2004d63
 - **[html] in operator content** (5.03/5.04): operators without "Allow operator to use [html] bbcode" can no longer save canned messages, invitations, mass messages, message edits or remarks containing `[html]` / `[html_snippet]`.
 - **Uploaded files** (5.03/5.04): only images open inline; other files always download. Allowed file type settings accept letters, digits and `|` only.
 - **Integrations calling back office URLs** (5.03/5.04): `chat/operatortyping`, `chat/accepttransfer`, `chat/abstractclick`, `chat/loadoperatorjs`, `file/uploadfileadmin`, `file/uploadfileadminonlineuser`, `groupchat/loadgroupchat` and `user/loginas` need the CSRF token (header `X-CSRFToken` or `(csfr)/` URL parameter). Custom scripts or extensions that call them must send it.
+- **REST API accounts** (after 5.04): `PUT restapi/user/<own id>` needs the same `lhuser` permissions as the account page. Editing or deleting another user also needs access to that user's groups, and assigning departments needs the `assign_*` / `edit_all_departments` permissions, also for new users.
+- **REST API departments and statistics** (after 5.04): without `lhdepartment/manageall` only assigned departments are listed and editable; agent statistics show only operators the user may see. A department with chats can no longer be deleted.
+- **Autologin** (after 5.04): the default secret `please_change_me` and secrets shorter than 10 characters no longer work.
+- **Chat variables** (after 5.04): custom integrations calling `chat/updatejsvars` with only a visitor id no longer change the chat; add the chat hash.
+- **Webhook conditions** (after 5.04): `attr=1` no longer matches a JSON `true`; write `attr=true`.
 - **Direct HTTP access** to `settings/`, `cache/`, `var/` (non-static files), `lib/`, `doc/` and similar folders returns 403.

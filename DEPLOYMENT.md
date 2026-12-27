@@ -164,7 +164,7 @@ Logs: `docker compose logs -f web` (Apache and PHP), `scheduler` (one line per b
 
 ## 7. Known limits
 
-- This fork is based on Live Helper Chat from February 2023. Upstream security fixes up to November 2026 are ported (see [SECURITY-UPSTREAM-SYNC.md](SECURITY-UPSTREAM-SYNC.md)); repeat the review from time to time.
+- This fork is based on Live Helper Chat from February 2023. Upstream security fixes up to 26 December 2026 are ported, except a few listed there for the next review (see [SECURITY-UPSTREAM-SYNC.md](SECURITY-UPSTREAM-SYNC.md)); repeat the review from time to time.
 - The scheduler runs jobs every minute in one container; do not scale it beyond one replica. The web service can be scaled horizontally only with shared storage for the `lhc-uploads` and `lhc-data` volumes.
 - Real-time push (the optional NodeJS helper) is not part of this stack; the widget and back office use polling, which is the upstream default.
 

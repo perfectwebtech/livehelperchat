@@ -27,7 +27,7 @@ LHC_AI_BASE_URL=http://ollama:11434/v1
 LHC_AI_MODEL=ci-compose-model
 ENV
 
-fail() { echo "::error::$1"; docker compose ps; docker compose logs --tail=80; exit 1; }
+fail() { echo "::error::$1"; docker compose ps; sudo -n ss -ltnp 2>/dev/null || true; docker compose logs --tail=80; exit 1; }
 trap 'docker compose down -v > /dev/null 2>&1 || true; rm -f .env' EXIT
 
 ADMIN_JAR=""

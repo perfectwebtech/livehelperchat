@@ -206,6 +206,39 @@ OUT=$(mysql "${mysql_args[@]}" -N -e "SELECT value FROM lh_chat_config WHERE ide
 OUT=$(curl -s -b "$JAR" "$BASE_URL/index.php/site_admin/chat/adminchat/$AI_ID"); grep -q "chat-ai-suggest-$AI_ID" <<< "$OUT" || fail "suggestion button missing from the operator chat window"
 mysql "${mysql_args[@]}" -e "DELETE FROM lh_chat_config WHERE identifier='ai_assistant'"
 
+echo "8d. a chat is protected by its hash, accounts by permissions"
+ACCESS=$(php "$(dirname "$0")/access-fixture.php" . 2>/dev/null | tail -1)
+field() { echo "$ACCESS" | php -r '$d = json_decode(stream_get_contents(STDIN), true); echo $d[$argv[1]] ?? "";' "$1"; }
+A_ID=$(field id); A_HASH=$(field hash); A_VID=$(field vid); OP_ID=$(field user); OP_GROUP=$(field group)
+[ -n "$OP_GROUP" ] || fail "access fixture was not created (got: ${ACCESS:0:300})"
+# the number of a chat must not be enough to get its hash
+OUT=$(curl -s "$BASE_URL/index.php/file/fileoptions/$A_ID/wrong"); grep -q "$A_HASH" <<< "$OUT" && fail "file/fileoptions gives the chat hash to anyone"
+OUT=$(curl -s "$BASE_URL/index.php/file/fileoptions/$A_ID/$A_HASH"); grep -q "$A_HASH" <<< "$OUT" || fail "file/fileoptions refuses the visitor of the chat (got: ${OUT:0:200})"
+# the visitor id alone does not change a chat, the chat hash does
+nick() { mysql "${mysql_args[@]}" -N -e "SELECT nick FROM lh_chat WHERE id=$A_ID"; }
+curl -s -o /dev/null --data-urlencode 'data={"smoke_nick":"Changed Nick"}' "$BASE_URL/index.php/chat/updatejsvars/(vid)/$A_VID"
+[ "$(nick)" = "Original Nick" ] || fail "chat was changed with the visitor id alone"
+curl -s -o /dev/null --data-urlencode 'data={"smoke_nick":"Changed Nick"}' "$BASE_URL/index.php/chat/updatejsvars/(vid)/$A_VID/(hash)/${A_ID}_${A_HASH}"
+[ "$(nick)" = "Changed Nick" ] || fail "chat variables are not updated with the chat hash (nick: $(nick))"
+# JSON true is not a hash
+OUT=$(curl -s -X POST -H 'Content-Type: application/json' -d "{\"id\":$A_ID,\"hash\":true}" "$BASE_URL/index.php/widgetrestapi/fetchmessages"); grep -q '"messages":\[{' <<< "$OUT" && fail "JSON true was accepted as a chat hash"
+# names in the URL are not cleaned into a valid module
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL/index.php/sys~tem/health")" = "404" ] || fail "a malformed module name was accepted"
+# operators cannot give themselves more access through the REST API
+put_self() { curl -s -X PUT -u "plain.operator:plainkey00000000000000000000000000000000" -H 'Content-Type: application/json' -d "$1" "$BASE_URL/index.php/restapi/user/$2"; }
+OUT=$(put_self '{"surname":"Renamed"}' "$OP_ID"); grep -q '"error":false' <<< "$OUT" || fail "an operator cannot change their own name over the REST API (got: ${OUT:0:300})"
+OUT=$(put_self '{"all_departments":true,"departments":[0],"departments_read":[]}' "$OP_ID"); grep -q '"error":true' <<< "$OUT" || fail "an operator got all departments over the REST API"
+OUT=$(put_self '{"user_groups":[1]}' "$OP_ID"); grep -q '"error":true' <<< "$OUT" || fail "an operator changed their own groups over the REST API"
+OUT=$(put_self '{"password":"Taken!12345"}' 1); grep -q '"error":true' <<< "$OUT" || fail "an operator changed the administrator over the REST API"
+OP_STATE=$(mysql "${mysql_args[@]}" -N -e "SELECT CONCAT(surname,'|',all_departments,'|',(SELECT GROUP_CONCAT(group_id) FROM lh_groupuser WHERE user_id=$OP_ID),'|',(SELECT COUNT(*) FROM lh_userdep WHERE user_id=$OP_ID)) FROM lh_users WHERE id=$OP_ID")
+[ "$OP_STATE" = "Renamed|0|$OP_GROUP|0" ] || fail "unexpected operator state after refused changes: $OP_STATE"
+# the legacy XML API uses the same lock as the login form
+xml_login() { curl -s --data-urlencode "username=plain.operator" --data-urlencode "password=$1" "$BASE_URL/index.php/xml/checklogin"; }
+OUT=$(xml_login 'PlainOperator!123'); grep -q '"result":true' <<< "$OUT" || fail "XML API login does not work (got: ${OUT:0:200})"
+for i in 1 2 3 4 5; do xml_login "wrong-$i" > /dev/null; done
+OUT=$(xml_login 'PlainOperator!123'); grep -q '"result":false' <<< "$OUT" || fail "XML API login is not locked after repeated wrong passwords"
+mysql "${mysql_args[@]}" -e "DELETE FROM lh_login_throttle; DELETE FROM lh_abstract_chat_variable WHERE var_name='Smoke nick'; DELETE FROM lh_abstract_rest_api_key WHERE user_id=$OP_ID"
+
 echo "9. data retention policy and data subject requests"
 IDS=$(php "$(dirname "$0")/gdpr-fixture.php" . 2>/dev/null | tail -1)
 id_of() { echo "$IDS" | php -r '$d = json_decode(stream_get_contents(STDIN), true); echo $d[$argv[1]];' "$1"; }
