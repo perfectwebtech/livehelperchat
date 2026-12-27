@@ -7,6 +7,7 @@ set -euo pipefail
 
 # The tls profile adds Caddy on :80/:443 with a local CA for "localhost".
 export COMPOSE_PROFILES=tls
+export COMPOSE_FILE=docker-compose.yml:.github/scripts/compose.ci.yml
 BASE_URL=http://127.0.0.1:8080
 TLS_URL=https://localhost
 ADMIN_PASSWORD='Ci"Stack${pw}!9'

@@ -1,0 +1,7 @@
+# CI only, used by smoke-compose.sh. Some GitHub runners have a service of their
+# own on 127.0.0.2:443, so Caddy cannot take the port on every address there.
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"

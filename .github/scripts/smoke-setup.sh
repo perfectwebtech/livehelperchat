@@ -14,12 +14,13 @@ trap cleanup EXIT
 echo "127.0.0.1 $DOMAIN $OTHER" | sudo tee -a /etc/hosts > /dev/null
 
 echo "1. an application is already running behind nginx on 80 and 443"
+# 443 only on 127.0.0.1: some GitHub runners have a service of their own on 127.0.0.2:443
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=$DOMAIN" -keyout "$WORK/key.pem" -out "$WORK/cert.pem" 2> /dev/null
 chmod 644 "$WORK"/*.pem; chmod 755 "$WORK"; mkdir "$WORK/conf.d"
 cat > "$WORK/conf.d/other.conf" <<CONF
 server {
     listen 80;
-    listen 443 ssl;
+    listen 127.0.0.1:443 ssl;
     server_name $OTHER;
     ssl_certificate /work/cert.pem;
     ssl_certificate_key /work/key.pem;
@@ -42,7 +43,7 @@ if deploy/setup.sh --domain "$DOMAIN" --email ci@example.com --proxy nginx > /de
 
 echo "4. the generated nginx site, with what certbot adds"
 {
-  sed "s#listen 80;#listen 443 ssl; ssl_certificate /work/cert.pem; ssl_certificate_key /work/key.pem;#; /listen \[::\]/d" "deploy/$DOMAIN.nginx.conf"
+  sed "s#listen 80;#listen 127.0.0.1:443 ssl; ssl_certificate /work/cert.pem; ssl_certificate_key /work/key.pem;#; /listen \[::\]/d" "deploy/$DOMAIN.nginx.conf"
   echo "server { listen 80; server_name $DOMAIN; return 301 https://\$host\$request_uri; }"
 } > "$WORK/conf.d/chat.conf"
 docker exec lhc-ci-nginx nginx -t 2> /dev/null || fail "nginx refuses the generated site"
