@@ -7,7 +7,12 @@ $payload = json_decode(file_get_contents('php://input'),true);
 
 $r = '';
 
-if (isset($payload['msg']) && trim($payload['msg']) != '' && trim(str_replace('[[msgitm]]', '',$payload['msg'])) != '' && mb_strlen($payload['msg']) < (int)erLhcoreClassModelChatConfig::fetch('max_message_length')->current_value)
+// The message has to be a text, JSON can hold any type
+if (isset($payload['msg']) && (is_int($payload['msg']) || is_float($payload['msg']))) {
+    $payload['msg'] = (string)$payload['msg'];
+}
+
+if (isset($payload['msg']) && is_string($payload['msg']) && trim($payload['msg']) != '' && trim(str_replace('[[msgitm]]', '',$payload['msg'])) != '' && mb_strlen($payload['msg']) < (int)erLhcoreClassModelChatConfig::fetch('max_message_length')->current_value)
 {
     try {
         $db = ezcDbInstance::get();

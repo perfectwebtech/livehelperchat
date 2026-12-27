@@ -99,6 +99,8 @@ After 5.04 (up to `b40a67da0`):
 | 8a835f284, d481d04c9 | public forms: values from the request are never evaluated as AngularJS expressions |
 | 2e543ed03, e014ef20b | file names are cleaned when stored and escaped in inline handlers; messages are escaped in HTML transcripts |
 | bbfdf7069, cf495faad, c37d7ec19 | REST API and back office: changing accounts, departments, files, surveys and operator statistics follows the permissions of the back office forms |
+| a5481d2dc | SSRF: a visitor's browser push subscription is accepted and used only if it points to a push service of the browsers |
+| 6dbd868ce, 8834c2f11 (search links) | the unanswered chat cron job waits the configured time (typo made it act at once); typed checks of visitor messages; array values in search links are encoded |
 | fork only | the legacy XML API login uses the login lock, the failed login log and account disabling |
 | 4ea13a613 | malformed module names answer 404 instead of being cleaned into a valid one; a public URL cannot be switched to the back office with `switchLang` |
 
@@ -119,7 +121,10 @@ After 5.04:
 
 - 354102d31 (encrypted widget arguments): a feature. 4860ac492: the fork has no visitor block check in webhooks.
 - The content security report parser of 2e543ed03 and the REST `isonlinedepartment` scope of 1606d7814 were not ported.
-- 54a04918e, 5846e8f5f, 6dbd868ce, a5481d2dc, 847ef42c4, 8834c2f11, fd84a9733 and b40a67da0 were only looked at briefly. Review them in the next sync.
+- 54a04918e, b40a67da0: only the autologin example in `doc/`; the fork's own link format is described above.
+- 5846e8f5f (`strict_url`): an opt-in setting. Rules in a web server that match the path (for example an IP limit on `/site_admin`) can be bypassed with `/x/index.php/site_admin`; use the back office's own IP and permission settings instead.
+- 847ef42c4 (option to require authenticated encryption for custom fields), 8834c2f11 and fd84a9733 (per-directive report-only CSP, `img-src`): options, not ported.
+- 6dbd868ce: the re-check of chats closed by the automatic closing cron job was not ported.
 
 Missed in the first sync and ported afterwards: upstream 6c3231e70 and cd2004d63 (March 2026).
 - Uploads (visitor, operator, REST API and messaging channels) are checked by their content with `finfo`. The stored type is the detected one, never the uploader's Content-Type. Image extensions must contain that image. Pages, scripts and programs (HTML, PHP, JavaScript, executables) are only accepted under their own extension, and only if the administrator allows it.
@@ -145,5 +150,7 @@ Missed in the first sync and ported afterwards: upstream 6c3231e70 and cd2004d63
 - **REST API departments and statistics** (after 5.04): without `lhdepartment/manageall` only assigned departments are listed and editable; agent statistics show only operators the user may see. A department with chats can no longer be deleted.
 - **Autologin** (after 5.04): the default secret `please_change_me` and secrets shorter than 10 characters no longer work.
 - **Chat variables** (after 5.04): custom integrations calling `chat/updatejsvars` with only a visitor id no longer change the chat; add the chat hash.
+- **Operator role of new CLI and Docker installs**: now has the same permissions as with the web installer (own name, password, photo, nickname, job title, previous messages, canned message explorer, theme and bot use). Existing installs: add them under Roles if operators cannot change their password.
+- **Browser push** (after 5.04): only Google, Mozilla, Apple and Microsoft push services are accepted. Others can be added as `site.push_hosts` in `settings/settings.ini.php`.
 - **Webhook conditions** (after 5.04): `attr=1` no longer matches a JSON `true`; write `attr=true`.
 - **Direct HTTP access** to `settings/`, `cache/`, `var/` (non-static files), `lib/`, `doc/` and similar folders returns 403.

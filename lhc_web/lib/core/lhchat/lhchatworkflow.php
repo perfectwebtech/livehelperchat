@@ -107,7 +107,7 @@ class erLhcoreClassChatWorkflow {
 
             $output .= "Starting unaswered chats workflow\n";
 
-            $delay = time()-(erLhcoreClassModelChatConfig::fetch('run_unaswered_chat_workflow')->current_valu*60);
+            $delay = time()-(erLhcoreClassModelChatConfig::fetch('run_unaswered_chat_workflow')->current_value*60);
 
             foreach (erLhcoreClassChat::getList(array('limit' => 500, 'filterlt' => array('time' => $delay), 'filter' => array('status' => erLhcoreClassModelChat::STATUS_PENDING_CHAT, 'na_cb_executed' => 0))) as $chat) {
                 erLhcoreClassChatWorkflow::unansweredChatWorkflow($chat);

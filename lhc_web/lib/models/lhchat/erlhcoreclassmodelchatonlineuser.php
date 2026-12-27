@@ -1,5 +1,8 @@
 <?php
 
+/**
+ * @property array $online_attr_system_array
+ */
 #[\AllowDynamicProperties]
 class erLhcoreClassModelChatOnlineUser
 {

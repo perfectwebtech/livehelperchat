@@ -13,6 +13,10 @@ if (isset($_POST['msg'])) {
     }
 }
 
+if (!is_string($msg)) {
+    $msg = '';
+}
+
 if ($msg != '') {
     $msg = strip_tags($msg);
 }

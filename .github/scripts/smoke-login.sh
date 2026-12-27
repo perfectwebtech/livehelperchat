@@ -222,6 +222,11 @@ curl -s -o /dev/null --data-urlencode 'data={"smoke_nick":"Changed Nick"}' "$BAS
 [ "$(nick)" = "Changed Nick" ] || fail "chat variables are not updated with the chat hash (nick: $(nick))"
 # JSON true is not a hash
 OUT=$(curl -s -X POST -H 'Content-Type: application/json' -d "{\"id\":$A_ID,\"hash\":true}" "$BASE_URL/index.php/widgetrestapi/fetchmessages"); grep -q '"messages":\[{' <<< "$OUT" && fail "JSON true was accepted as a chat hash"
+# a push subscription may point only to a push service of the browsers
+subscribe() { curl -s -o /dev/null --data-urlencode "data={\"endpoint\":\"$1\",\"keys\":{\"p256dh\":\"x\",\"auth\":\"y\"}}" "$BASE_URL/index.php/notifications/subscribe/(hash)/${A_ID}_${A_HASH}"; mysql "${mysql_args[@]}" -N -e "SELECT COUNT(*) FROM lh_notification_subscriber WHERE chat_id=$A_ID"; }
+[ "$(subscribe 'https://127.0.0.1:9500/internal')" = "0" ] || fail "a visitor stored a push subscription for an internal address"
+[ "$(subscribe 'https://fcm.googleapis.com/fcm/send/smoke')" = "1" ] || fail "a valid push subscription was not stored"
+mysql "${mysql_args[@]}" -e "DELETE FROM lh_notification_subscriber WHERE chat_id=$A_ID"
 # names in the URL are not cleaned into a valid module
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL/index.php/sys~tem/health")" = "404" ] || fail "a malformed module name was accepted"
 # operators cannot give themselves more access through the REST API

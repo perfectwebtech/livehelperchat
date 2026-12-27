@@ -118,4 +118,22 @@ class AccessHelpersTest extends TestCase
         $this->assertFalse(erLhcoreClassUserUtils::isAutologinSecretValid(null));
         $this->assertTrue(erLhcoreClassUserUtils::isAutologinSecretValid('a-long-own-secret'));
     }
+
+    public function testPushSubscriptionsGoOnlyToPushServices()
+    {
+        $sub = function ($endpoint) { return json_encode(array('endpoint' => $endpoint, 'keys' => array('p256dh' => 'x', 'auth' => 'y'))); };
+        foreach (array('https://fcm.googleapis.com/fcm/send/abc:def', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://web.push.apple.com/x', 'https://wns2-par02p.notify.windows.com/w/?token=x') as $ok) {
+            $this->assertTrue(erLhcoreClassNotifications::isValidSubscription($sub($ok)), $ok);
+        }
+        foreach (array(
+            'http://fcm.googleapis.com/x', 'https://127.0.0.1/x', 'https://db:3306/', 'https://fcm.googleapis.com:6379/x',
+            'https://fcm.googleapis.com@10.0.0.1/', 'https://fcm.googleapis.com.evil.example/', 'https://evilpush.apple.com/',
+            'https://10.0.0.1\\@fcm.googleapis.com/', "https://fcm.googleapis.com/\r\nX: y", 'file:///etc/passwd', array('x'), ''
+        ) as $bad) {
+            $this->assertFalse(erLhcoreClassNotifications::isValidSubscription($sub($bad)), json_encode($bad));
+        }
+        $this->assertFalse(erLhcoreClassNotifications::isValidSubscription('not json'));
+        $this->assertFalse(erLhcoreClassNotifications::isValidSubscription(array('endpoint' => 'https://fcm.googleapis.com/x')));
+        $this->assertTrue(erLhcoreClassNotifications::isValidSubscription($sub('https://push.example.org/x'), array('push.example.org')));
+    }
 }
