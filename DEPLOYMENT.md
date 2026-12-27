@@ -1,6 +1,6 @@
 # Production deployment
 
-This is the runbook for running Live Helper Chat in production with the Docker Compose stack in this repository: MariaDB, the web application, a scheduler for background jobs, and optional automatic HTTPS. Every step below is exercised by CI (`.github/scripts/smoke-compose.sh`).
+This is the runbook for running Live Helper Chat in production with the Docker Compose stack in this repository: MariaDB, the web application, a scheduler for background jobs, and optional automatic HTTPS. CI runs the setup, both proxy variants, the outside checks and a restore (`.github/scripts/smoke-compose.sh`, `smoke-setup.sh`).
 
 ## 1. Server
 
@@ -15,9 +15,40 @@ DNS: create an `A` (and `AAAA` if you use IPv6) record for your chat host name, 
 
 ## 2. First deployment
 
+Use a host name of its own for the chat, for example `chat.example.com`. Do not reuse a name that already serves another application.
+
 ```bash
 sudo mkdir -p /opt/livehelperchat && sudo chown "$USER" /opt/livehelperchat
 git clone <this repository> /opt/livehelperchat && cd /opt/livehelperchat
+```
+
+Pick the line that fits the server:
+
+```bash
+# nginx already runs other sites here
+deploy/setup.sh --domain chat.example.com --email you@example.com --proxy nginx
+
+# nothing else uses ports 80 and 443
+deploy/setup.sh --domain chat.example.com --email you@example.com --proxy caddy
+```
+
+`setup.sh` checks the server, writes `.env` with random secrets, builds and starts the stack, and prints the next steps. It refuses to run when a port is taken or `.env` exists, and does not change other services. `--check-only` runs the checks alone. Add `--port 8090` if 8080 is taken.
+
+With `--proxy nginx` the chat listens on `127.0.0.1` only. The script generates a separate nginx site and prints the commands to install it and to get its certificate with certbot; existing sites are not edited.
+
+When the site is up, check it from outside (from any machine, read-only):
+
+```bash
+deploy/verify.sh https://chat.example.com
+```
+
+Log in at `https://chat.example.com/index.php/site_admin/` as `admin` with the password from `.env`. Change that password in the back office, then remove `LHC_ADMIN_PASSWORD` from `.env`: it is only read on the first boot.
+
+Once HTTPS works for every visitor, set `LHC_HSTS_MAX_AGE=31536000` in `.env` and run `docker compose up -d`.
+
+### By hand instead of setup.sh
+
+```bash
 cp .env.example .env && chmod 600 .env
 ```
 
@@ -41,11 +72,7 @@ docker compose ps                       # web shows (healthy) after ~30 s
 curl -fsS https://chat.example.com/index.php/system/health
 ```
 
-Log in at `https://chat.example.com/index.php/site_admin/` with the administrator from `.env`. Change that password in the back office, then remove `LHC_ADMIN_PASSWORD` from `.env`: it is only read on the first boot.
-
-Once HTTPS works for every visitor, set `LHC_HSTS_MAX_AGE=31536000` and run `docker compose --profile tls up -d`.
-
-Using your own load balancer or TLS proxy instead of Caddy: leave the `tls` profile off, point the proxy at the web port (`LHC_HTTP_BIND`/`LHC_HTTP_PORT`), forward `X-Forwarded-For` and `X-Forwarded-Proto`, and set `LHC_PROXY_MODE=1` only if the web port is reachable from the proxy alone. If the proxy connects from a public address, list it in `LHC_TRUSTED_PROXIES` (only loopback and private addresses are trusted by default).
+Using another load balancer or TLS proxy instead of Caddy (for nginx see `deploy/nginx-site.conf`): leave the `tls` profile off, point the proxy at the web port (`LHC_HTTP_BIND`/`LHC_HTTP_PORT`), forward `X-Forwarded-For` and `X-Forwarded-Proto`, and set `LHC_PROXY_MODE=1` only if the web port is reachable from the proxy alone. If the proxy connects from a public address, list it in `LHC_TRUSTED_PROXIES` (only loopback and private addresses are trusted by default).
 
 ## 3. Go-live checklist
 
@@ -69,6 +96,8 @@ Operations
 - [ ] Widget embedded on the site and a test chat answered end to end.
 
 ## 4. Updates and rollback
+
+The commands below use the bundled Caddy (`--profile tls`). Leave that option out behind your own nginx, and after `deploy/setup.sh`, which stores the choice in `.env`. Run `deploy/verify.sh` after every update.
 
 Built from this checkout (`LHC_IMAGE` not set):
 

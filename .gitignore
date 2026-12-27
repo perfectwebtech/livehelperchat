@@ -14,3 +14,4 @@
 # Local deployment secrets
 .env
 backups/
+deploy/*.nginx.conf

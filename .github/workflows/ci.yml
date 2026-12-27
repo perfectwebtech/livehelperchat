@@ -170,3 +170,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Boot docker-compose.yml and verify the deployment
         run: bash .github/scripts/smoke-compose.sh
+      - name: First deployment next to an existing nginx (setup.sh, verify.sh)
+        run: bash .github/scripts/smoke-setup.sh
