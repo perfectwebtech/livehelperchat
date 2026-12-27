@@ -18,6 +18,12 @@ if ($userId == 1) {
 }
 
 $departament = erLhcoreClassUser::getSession()->load( 'erLhcoreClassModelUser', $userId);
+
+// Same rule as for editing a user
+if (erLhcoreClassGroupRole::canEditUserGroups($currentUser->getUserData(), $departament) !== true) {
+    die('You do not have permission to delete a user of these groups!');
+}
+
 erLhcoreClassUser::getSession()->delete($departament);
 
 // Transfered chats to user

@@ -12,6 +12,12 @@ if (erLhcoreClassChat::hasAccessToRead($chat) && erLhcoreClassChat::hasAccessToW
         }
 
         $msg = erLhcoreClassModelmsg::fetch($Params['user_parameters']['msg_id']);
+
+        // Access was checked for this chat, so the message has to belong to it
+        if (!($msg instanceof erLhcoreClassModelmsg) || (int)$msg->chat_id !== (int)$chat->id) {
+            throw new Exception('Message could not be found!');
+        }
+
         $msg->msg = preg_replace('#\[translation\](.*?)\[/translation\]#is', '', $msg->msg);
 
         if ($msg->user_id > 0) {

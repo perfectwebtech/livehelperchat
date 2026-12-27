@@ -16,6 +16,15 @@ try
         'uparams'       => $Params['user_parameters_unordered']
     ));
 
+    // Only operators the API user can see in the back office statistic
+    $visibleUsers = erLhcoreClassGroupUser::getConditionalUserFilter(erLhcoreClassRestAPIHandler::getUserId());
+
+    if (!empty($visibleUsers)) {
+        $visibleIds = $visibleUsers['filterin']['id'];
+        $requested = isset($filterParams['filter']['filterin']['id']) ? array_intersect((array)$filterParams['filter']['filterin']['id'], $visibleIds) : $visibleIds;
+        $filterParams['filter']['filterin']['id'] = empty($requested) ? array(-1) : array_values($requested);
+    }
+
     $items = erLhcoreClassChatStatistic::getAgentStatistic(30, $filterParams['filter']);
 
     erLhcoreClassRestAPIHandler::outputResponse(

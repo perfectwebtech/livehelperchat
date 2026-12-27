@@ -25,6 +25,10 @@ try
             throw new Exception('You do not have permission to edit a user. `lhuser`, `edituser` is required.');
         }
 
+        if ($_SERVER['REQUEST_METHOD'] == 'PUT' && $user->id != erLhcoreClassRestAPIHandler::getUserId() && erLhcoreClassGroupRole::canEditUserGroups(erLhcoreClassRestAPIHandler::getUser(), $user) !== true) {
+            throw new Exception('You do not have permission to edit a user of these groups. `lhuser`, `editusergroupall` is required.');
+        }
+
         if ($_SERVER['REQUEST_METHOD'] == 'GET' && !erLhcoreClassRestAPIHandler::hasAccessTo('lhuser', 'userlist') && $user->id != erLhcoreClassRestAPIHandler::getUserId()) {
             throw new Exception('You do not have permission to list a users. `lhuser`, `userlist` is required.');
         }
@@ -50,6 +54,14 @@ try
             throw new Exception('You do not have permission to delete a user. `lhuser`, `deleteuser` is required.');
         }
 
+        if ($user->id == 1 || $user->id == erLhcoreClassRestAPIHandler::getUserId()) {
+            throw new Exception('This account can not be deleted!');
+        }
+
+        if (erLhcoreClassGroupRole::canEditUserGroups(erLhcoreClassRestAPIHandler::getUser(), $user) !== true) {
+            throw new Exception('You do not have permission to delete a user of these groups. `lhuser`, `editusergroupall` is required.');
+        }
+
         $user->removeThis();
 
         erLhcoreClassRestAPIHandler::outputResponse(array('error' => false, 'result' => true));
@@ -61,7 +73,11 @@ try
 
     $passwordHashBefore = $user->password;
 
+    $previousState = erLhcoreClassRestAPIUserValidator::getPreviousState($user);
+
     $Errors = erLhcoreClassRestAPIUserValidator::validateUser($user, $userParams);
+
+    $Errors = array_merge(array_values($Errors), erLhcoreClassRestAPIUserValidator::validateChangesPermissions($user, $previousState, is_array($requestBody) ? $requestBody : array()));
 
     if (count($Errors) == 0)
     {

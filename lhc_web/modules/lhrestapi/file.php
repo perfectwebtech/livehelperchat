@@ -115,6 +115,15 @@ try {
             throw new Exception('You do not have permission. `lhrestapi`, `file_download` is required.');
         }
 
+        // Only from a chat the caller has access to
+        if ($file->chat_id > 0) {
+            $fileChat = erLhcoreClassModelChat::fetch($file->chat_id);
+
+            if (!($fileChat instanceof erLhcoreClassModelChat) || !erLhcoreClassRestAPIHandler::hasAccessToRead($fileChat)) {
+                throw new Exception('You do not have permission to download this file.');
+            }
+        }
+
         if ((isset($_GET['meta']) && $_GET['meta'] == 'true')) {
             $state = $file->getState();
             $state['security_hash'] = $file->security_hash;
@@ -146,6 +155,15 @@ try {
 
         if (!erLhcoreClassRestAPIHandler::hasAccessTo('lhfile', 'file_delete')) {
             throw new Exception('You do not have permission to delete a user. `lhfile`, `file_delete` is required.');
+        }
+
+        // Only from a chat the caller has access to
+        if ($file->chat_id > 0) {
+            $fileChat = erLhcoreClassModelChat::fetch($file->chat_id);
+
+            if (!($fileChat instanceof erLhcoreClassModelChat) || !erLhcoreClassRestAPIHandler::hasAccessToRead($fileChat) || !erLhcoreClassRestAPIHandler::hasAccessToWrite($fileChat)) {
+                throw new Exception('You do not have permission to delete this file.');
+            }
         }
 
         $file->removeThis();

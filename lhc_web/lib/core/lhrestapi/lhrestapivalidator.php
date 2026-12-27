@@ -860,6 +860,29 @@ class erLhcoreClassRestAPIHandler
         return !in_array($chat->dep_id, $dep);
     }
 
+    /**
+     * Departments the API user can manage, as in the back office
+     *
+     * @return true|array true - all departments, otherwise a list of ids
+     */
+    public static function getManageableDepartments()
+    {
+        if (self::hasAccessTo('lhdepartment', 'manageall') === true) {
+            return true;
+        }
+
+        return erLhcoreClassUserDep::parseUserDepartmetnsForFilter(self::$apiKey->user->id, self::$apiKey->user->cache_version);
+    }
+
+    public static function validateDepartmentAccess($depId)
+    {
+        $departments = self::getManageableDepartments();
+
+        if ($departments !== true && !in_array((int)$depId, $departments)) {
+            throw new Exception('You do not have permission to manage this department. `lhdepartment`, `manageall` is required or the department has to be assigned.');
+        }
+    }
+
     public static function hasAccessTo($module, $functions, $returnLimitation = false)
     {
         $AccessArray = erLhcoreClassRole::accessArrayByUserID( self::$apiKey->user->id );
